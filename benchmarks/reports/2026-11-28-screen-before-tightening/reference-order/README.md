@@ -55,13 +55,10 @@ On the images ruled out directly, summing full public-call times gave WK17a (31 
 4.119 s) and RSL18a (24 images, 0.602 s → 0.361 s). These subsets exclude the solver and
 witness-search cases. The headline comparison includes them.
 
-## Recommendation
+## Decision
 
-The end-to-end differences on both classifiers were within repeat variation. I recommend keeping the
-original label order for release unless a larger comparison shows a gain. The ordering experiment
-remains on #335 for review. The implementation reuses the original logits and adds one sort per
-multi-reference screen. It tracks the original label position to preserve the corner chosen for tied
-bounds. A single-reference call skips sorting. No solver options or dependencies change.
+We shelved score ordering and kept label order. Across the first 32 targeted images on each
+classifier, the end-to-end timing differences were within repeat variation.
 
 A separate count on the same 32 WK17a targets found 86 pairwise comparisons in label order and 40 in
 descending score order. Both orders left only image 9 open. This isolates work saved in the output

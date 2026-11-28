@@ -133,31 +133,3 @@ using MIPVerify
     @test stats.relu_layers[1].tightening_algorithm == "backward"
     @test stats.current_relu_layer_index == 0
 end
-
-@testset "Non-target comparison order" begin
-    BB = MIPVerify.BackwardBounds
-    # Both non-targets exclude class 3. The larger constant score gives a
-    # strictly tighter bound, so the returned bound identifies the first check.
-    constant_scores = MIPVerify.Sequential(
-        [MIPVerify.Linear(zeros(1, 3), [1.0, 2.0, 0.0])],
-        "two excluding classes",
-    )
-    x = [0.5]
-    refs = [1, 2]
-    original = BB.screen(constant_scores, x, refs, [3])
-    ordered = BB.screen(constant_scores, x, refs, [3]; reference_scores = constant_scores(x))
-    @test ordered.bounds[3] < original.bounds[3] < 0
-    @test ordered.non_targets == refs
-
-    # Over the full square, the two gap bounds are x₁ and x₂ and have equal
-    # maxima at different corners. At this input the second non-target leads.
-    square = MIPVerify.Sequential(
-        [MIPVerify.Linear([-1.0 0.0 0.0; 0.0 -1.0 0.0], zeros(3))],
-        "tied upper bounds",
-    )
-    x = [0.75, 0.25]
-    original = BB.screen(square, x, refs, [3]; radius = 1.0)
-    ordered = BB.screen(square, x, refs, [3]; radius = 1.0, reference_scores = square(x))
-    @test ordered.bounds == original.bounds
-    @test ordered.corners[3] == original.corners[3] == [true, false]
-end

@@ -171,7 +171,7 @@ end
 
 # A screen-only feasibility result has a mathematical termination status but no optimizer or
 # JuMP model. Keep the original-input shortcut distinguishable by leaving its status absent.
-function screen_feasibility!(d, nn, input, pp, norm_order, non_targets, margin, predicted_output)
+function screen_feasibility!(d, nn, input, pp, norm_order, non_targets, margin)
     screen = BackwardBounds.screen(
         nn,
         input,
@@ -179,7 +179,6 @@ function screen_feasibility!(d, nn, input, pp, norm_order, non_targets, margin, 
         d[:TargetIndexes];
         radius = pp.norm_bound,
         margin,
-        reference_scores = predicted_output,
     )
     isnothing(screen) && return nothing
     if maximum(screen.bounds) < margin
@@ -381,16 +380,7 @@ function find_adversarial_example(
            margin isa Union{Integer,AbstractFloat,Rational} &&
            isfinite(margin)
             non_targets = setdiff(eachindex(predicted_output), d[:TargetIndexes])
-            screen = screen_feasibility!(
-                d,
-                nn,
-                input,
-                pp,
-                norm_order,
-                non_targets,
-                margin,
-                predicted_output,
-            )
+            screen = screen_feasibility!(d, nn, input, pp, norm_order, non_targets, margin)
         end
         if skip_solve
             d[:WitnessDistance] = zero(float(norm_order))
