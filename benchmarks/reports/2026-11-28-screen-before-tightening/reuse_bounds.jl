@@ -4,7 +4,8 @@ MIPVerify.set_log_level!("warn")
 nn = MIPVerify.get_example_network_params("MNIST.WK17a_linf0.1_authors")
 x = MIPVerify.get_image(MIPVerify.read_datasets("MNIST").test, 480)
 # The original comparison checks digit 8. The pruning comparison checks every rival of 9.
-all_rivals = length(ARGS) == 2 && ARGS[2] == "all-rivals"
+output, version = ARGS[1:2]
+all_rivals = length(ARGS) == 3 && ARGS[3] == "all-rivals"
 function trial(nn, x, algorithm, all_rivals)
     r = find_adversarial_example(
         nn,
@@ -31,11 +32,11 @@ function trial(nn, x, algorithm, all_rivals)
         r[:WitnessVerified],
     )
 end
-open(ARGS[1], "w") do io
+open(output, "w") do io
     counts = all_rivals ? "binaries,constraints" : "split"
     println(
         io,
-        "repeat,algorithm,total_seconds,formulation_seconds,bound_solves,$counts,status,verified",
+        "version,repeat,algorithm,total_seconds,formulation_seconds,bound_solves,$counts,status,verified",
     )
     methods =
         all_rivals ? (MIPVerify.interval_arithmetic, MIPVerify.target_lp) :
@@ -43,7 +44,8 @@ open(ARGS[1], "w") do io
     # Repeat zero warms each method. Reverse the method order for the first measured repeat.
     for pass in 0:2, alg in (isodd(pass) ? reverse(methods) : methods)
         row = trial(nn, x, alg, all_rivals)
-        println(io, join((pass, alg, row...), ","))
+        pass == 0 && continue
+        println(io, join((version, pass, alg, row...), ","))
         flush(io)
     end
 end

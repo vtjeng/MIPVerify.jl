@@ -73,10 +73,15 @@ each run a separate output path.
 
 ```sh
 OPENBLAS_NUM_THREADS=1 JULIA_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 2 \
-  julia --project=benchmarks "$probe" before-1.csv WK17a
+  julia --project=benchmarks "$probe" before-1.csv before 1 WK17a
 ```
 
 Use `RSL18a` as the final argument for the second classifier.
+
+Use the version and repeat labels `before 1`, `after 1`, `after 2`, and `before 2`. Each file
+already has the columns of `observations.csv`. To assemble the archive, keep the first header and
+concatenate the data rows in this order: before 1, before 2, after 1, after 2. Include all four
+WK17a files first, then all four RSL18a files.
 
 [Driver](paired.jl) · [Raw public-call observations](observations.csv) ·
 [Pinned environment and setup](../../2026-11-28-public-default/README.md#reproduce)

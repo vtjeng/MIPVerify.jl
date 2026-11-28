@@ -305,9 +305,9 @@ check unless they implement `verify_perturbation_witness`.
     unperturbed `input` can be determined efficiently. If the predicted index is one of the indexes
     in `target_selection`, we can skip the relatively costly process of building the model for the
     MIP problem since we already have an "adversarial example" --- namely, the input itself. We
-    skip only when that input also passes the perturbation-family check. We continue building the
-    model and solve the (trivial) MIP problem if `solve_if_predicted_in_targeted` is `true`, the
-    requested margin is not met, or perturbation-family membership cannot be verified.
+    skip only when that input also passes the perturbation-family check. When the original input does not settle the call, eligible
+    fixed-budget feasibility checks try backward screening before building a solver model.
+    Setting this option to `true` requests a solve if the prediction is already in the target set.
 - `margin`: Defaults to `0.0`. If specified, the target category must have logits strictly larger
     (by at least `margin`) than any non-target category. 
 - `collect_stats`: Defaults to `false`. If `true`, records formulation structure, progressive bound

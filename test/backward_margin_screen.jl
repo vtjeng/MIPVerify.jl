@@ -138,7 +138,7 @@ end
     center = [0.5]
     stages = compile_stages(network, size(center))
     hidden, _, _ = hidden_bounds(stages, center)
-    bounded = bounded_fallback_network(network, hidden)
+    bounded = bounded_fallback_network(network, hidden, MIPVerify.target_lp)
     for pixel in [0.4, 0.5, 0.6]
         @test bounded([pixel]) == network([pixel])
     end
@@ -362,6 +362,7 @@ end
     # and a margin one ulp beyond it in the independent witness checker.
     tied = [AffineStage(sparse(reshape([1.0, 1.0, 1.0], 1, 3)), [0.0, 0.25, 0.0])]
     for (margin, accepted) in ((0.25, true), (nextfloat(0.25), false))
+        # Fix the input at the midpoint so only the requested score margin varies.
         proof = check_witness(tied, [0.5], [1, 3], [0.5], [0.5]; targets = [2], margin)
         @test (proof != "invalid") == accepted
     end
@@ -397,6 +398,9 @@ end
         summary = MIPVerify.summarize_verification_stats(stats)
         @test summary[:ReLUSplitCount] == summary[:ReLULinearInInputCount] == 1
         @test summary[:ReLUZeroOutputCount] == 2
+        # The screen alone fixed two signs and avoided both bound solves for each.
+        @test summary[:BoundBackwardSignCount] == 4
+        @test summary[:BoundIntervalCutoffCount] == 0
         # Each mode runs three LPs. Only the third input still needs two MIP solves.
         @test summary[:BoundSolverCallCount] == (algorithm == MIPVerify.lp ? 3 : 5)
         @test MIPVerify.upper_bound(outputs[3]) ≈ 0.5
@@ -444,6 +448,15 @@ end
         m.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(algorithm, stats)
         x = @variable(m, 0 <= x <= 1)
         scores = [x+0, x+1/4, x+1/8]
+        # An empty subset or a non-target cannot describe the survivors of pruning.
+        for invalid in (Int[], [1])
+            @test_throws ArgumentError MIPVerify.set_max_indexes(
+                m,
+                scores,
+                [2, 3];
+                remaining_targets = invalid,
+            )
+        end
         MIPVerify.set_max_indexes(m, scores, [2, 3]; margin = 1/4, remaining_targets = [2])
         # Target LP still checks the sole surviving gap in the original multi-target request.
         @test MIPVerify.summarize_verification_stats(stats)[:BoundSolverCallCount] ==
@@ -452,4 +465,37 @@ end
         optimize!(m)
         @test termination_status(m) == MOI.OPTIMAL
     end
+end
+@testset "Near-integral MIP incumbents during screened tightening" begin
+    mock = MOI.Utilities.MockOptimizer(MOI.Utilities.Model{Float64}())
+    model = Model(() -> mock)
+    @variable(model, -1 <= x <= 1)
+    @variable(model, gate, Bin)
+    # Integral gate values force |x| <= 1/2. A relaxed gate of 1/2 permits |x| = 1.
+    for slack in (gate, 1-gate)
+        @constraint(model, x <= 0.5 + 2slack)
+        @constraint(model, x >= -0.5 - 2slack)
+    end
+    # The LP returns the box endpoints with no dual certificate. The two MIP solves
+    # accept a gate within 1e-6 of zero and feasible x values just past the exact bounds.
+    points = ([1.0, 0.5], [-1.0, 0.5], [0.500001, 1e-6], [-0.500001, 1e-6])
+    calls = Ref(0)
+    MOI.Utilities.set_mock_optimize!(
+        mock,
+        optimizer -> begin
+            point = points[calls[]+=1]
+            MOI.Utilities.mock_optimize!(optimizer, MOI.OPTIMAL, point)
+            MOI.set(optimizer, MOI.ObjectiveBound(), first(point))
+        end,
+    )
+    bounds = MIPVerify.progressive_relu_bounds(
+        [x],
+        [false],
+        MIPVerify.mip,
+        nothing,
+        false,
+        ([-0.5], [0.5]),
+    )
+    @test calls[] == length(points)
+    @test bounds == ([-0.5], [0.5])
 end

@@ -21,7 +21,7 @@ function trial(nn, x, label, targeted)
     )
 end
 
-function main(output, model)
+function main(output, version, repeat, model)
     nn = MIPVerify.get_example_network_params("MNIST.$(model)_linf0.1_authors")
     data = MIPVerify.read_datasets("MNIST").test
     for targeted in (true, false)
@@ -30,7 +30,10 @@ function main(output, model)
         end
     end
     open(output, "w") do io
-        println(io, "workload,image,seconds,bytes,gc_seconds,status,verified,source,model")
+        println(
+            io,
+            "version,repeat,workload,image,seconds,bytes,gc_seconds,status,verified,source,model",
+        )
         cohorts =
             model == "WK17a" ? (("targeted", 1:32, true), ("single_reference", 1:8, false)) :
             (("targeted_RSL18a", 1:32, true),)
@@ -44,6 +47,8 @@ function main(output, model)
                     io,
                     join(
                         (
+                            version,
+                            repeat,
                             name,
                             i,
                             m.time,

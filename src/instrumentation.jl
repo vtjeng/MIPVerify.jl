@@ -3,6 +3,7 @@
 # repeating the strings, so that a rename cannot silently zero their counts.
 const SKIP_CONSTANT_EXPRESSION = "constant_expression"
 const SKIP_INTERVAL_ARITHMETIC = "interval_arithmetic"
+const SKIP_BACKWARD_PROVES_SIGN = "backward_bound_proves_sign"
 const SKIP_INTERVAL_PROVES_CUTOFF = "interval_proves_cutoff"
 const SKIP_LOWER_SKIPPED_BY_NONPOSITIVE_UPPER = "lower_skipped_by_nonpositive_upper"
 const SKIP_UPPER_SKIPPED_BY_NONNEGATIVE_INTERVAL_LOWER = "upper_skipped_by_nonnegative_interval_lower"
@@ -333,6 +334,7 @@ function summarize_verification_stats(stats::VerificationStats)::Dict{Symbol,Any
         :BoundTimeLimitCount => count_status(stats, BOUND_STATUS_TIME_LIMIT),
         :BoundIntervalArithmeticCount => count_skip(stats, SKIP_INTERVAL_ARITHMETIC),
         :BoundConstantExpressionCount => count_skip(stats, SKIP_CONSTANT_EXPRESSION),
+        :BoundBackwardSignCount => count_skip(stats, SKIP_BACKWARD_PROVES_SIGN),
         :BoundIntervalCutoffCount => count_skip(stats, SKIP_INTERVAL_PROVES_CUTOFF),
         :BoundUpperSkippedCount =>
             count_skip(stats, SKIP_UPPER_SKIPPED_BY_NONNEGATIVE_INTERVAL_LOWER),

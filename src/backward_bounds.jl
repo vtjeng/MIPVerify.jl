@@ -264,7 +264,7 @@ function (p::PreboundedReLU)(x::Array{<:MIPVerify.JuMPLinearType})
     return output
 end
 
-function bounded_fallback_network(nn, hidden, algorithm = MIPVerify.target_lp)
+function bounded_fallback_network(nn, hidden, algorithm)
     layers = copy(nn.layers)
     relus = findall(layer -> layer isa MIPVerify.ReLU, layers)
     length(relus) == length(hidden) || error("A bound pair is required for every ReLU layer")

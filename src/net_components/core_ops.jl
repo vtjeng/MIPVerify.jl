@@ -426,6 +426,23 @@ function skip_lower_for_nonpositive_upper!(
     return upper_value
 end
 
+# Credit the screen only when the model interval itself still crosses zero.
+function record_screen_skip!(stats, algorithm, direction, x, screened_stable)
+    if stats !== nothing &&
+       screened_stable &&
+       algorithm != interval_arithmetic &&
+       lower_bound(x) < 0 < upper_bound(x)
+        record_bound_skip!(
+            stats,
+            first_optimization_stage(algorithm),
+            direction,
+            SKIP_BACKWARD_PROVES_SIGN,
+        )
+        return true
+    end
+    return false
+end
+
 function lp_relu_upperbound(
     x::JuMPLinearType,
     constant_expression::Bool,
@@ -436,7 +453,15 @@ function lp_relu_upperbound(
     has_screen_bounds::Bool = false,
 )::Real
     upper = bound_name[upper_bound_type]
-    if record_interval_skip!(
+    if record_screen_skip!(
+        stats,
+        requested_algorithm,
+        upper,
+        x,
+        has_screen_bounds && (interval_upper <= 0 || interval_lower >= 0),
+    )
+        return interval_upper
+    elseif record_interval_skip!(
         stats,
         requested_algorithm,
         upper,
@@ -455,7 +480,7 @@ function lp_relu_upperbound(
     end
     # A relaxed LP can exceed a bound that holds on the true network. Check the LP
     # incumbent against its own domain, then intersect the two valid network bounds.
-    solved_bound = optimization_bound(
+    return optimization_bound(
         x,
         lp,
         upper_bound_type,
@@ -463,20 +488,28 @@ function lp_relu_upperbound(
         stats;
         integrality_is_relaxed = true,
     )
-    return min(interval_upper, solved_bound)
 end
 
 function lp_relu_lowerbound(
     x::JuMPLinearType,
     constant_expression::Bool,
     interval_lower::Real,
+    interval_upper::Real,
     lp_upper::Real,
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
     has_screen_bounds::Bool = false,
 )::Real
     lower = bound_name[lower_bound_type]
-    if lp_upper <= 0
+    if record_screen_skip!(
+        stats,
+        requested_algorithm,
+        lower,
+        x,
+        has_screen_bounds && (interval_upper <= 0 || interval_lower >= 0),
+    )
+        return lp_upper <= 0 ? lp_upper : interval_lower
+    elseif lp_upper <= 0
         stage =
             constant_expression ? interval_arithmetic :
             first_optimization_stage(requested_algorithm)
@@ -490,7 +523,7 @@ function lp_relu_lowerbound(
     )
         return interval_lower
     end
-    solved_bound = optimization_bound(
+    return optimization_bound(
         x,
         lp,
         lower_bound_type,
@@ -498,7 +531,6 @@ function lp_relu_lowerbound(
         stats;
         integrality_is_relaxed = true,
     )
-    return max(interval_lower, solved_bound)
 end
 
 function requires_lp_relu_tightening(
@@ -541,11 +573,12 @@ function lp_relu_bounds(
             interval_upper,
         )
         lp_lower = map_with_progress(
-            (x_i, is_constant_i, l_i, u_i) -> lp_relu_lowerbound(
+            (x_i, is_constant_i, l_i, u_i, lp_u_i) -> lp_relu_lowerbound(
                 x_i,
                 is_constant_i,
                 l_i,
                 u_i,
+                lp_u_i,
                 requested_algorithm,
                 stats,
                 has_screen_bounds,
@@ -555,6 +588,7 @@ function lp_relu_bounds(
             x,
             constant_mask,
             interval_lower,
+            interval_upper,
             lp_upper,
         )
         return (lp_lower, lp_upper)
@@ -591,11 +625,12 @@ function mip_relu_upperbound(
     lp_lower::Real,
     lp_upper::Real,
     stats::Union{Nothing,VerificationStats},
+    solver_bound::Real,
 )::Real
     if !(lp_lower < 0 < lp_upper)
         return lp_upper
     end
-    return optimization_bound(x, mip, upper_bound_type, lp_upper, stats)
+    return min(lp_upper, optimization_bound(x, mip, upper_bound_type, solver_bound, stats))
 end
 
 function mip_relu_lowerbound(
@@ -604,13 +639,14 @@ function mip_relu_lowerbound(
     lp_upper::Real,
     mip_upper::Real,
     stats::Union{Nothing,VerificationStats},
+    solver_bound::Real,
 )::Real
     if !(lp_lower < 0 < lp_upper)
         return lp_lower
     elseif mip_upper <= 0
         return skip_lower_for_nonpositive_upper!(stats, mip, mip_upper)
     end
-    return optimization_bound(x, mip, lower_bound_type, lp_lower, stats)
+    return max(lp_lower, optimization_bound(x, mip, lower_bound_type, solver_bound, stats))
 end
 
 function mip_relu_bounds(
@@ -620,27 +656,32 @@ function mip_relu_bounds(
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
     show_progress_bar::Bool,
+    solver_lower,
+    solver_upper,
 ) where {T<:JuMPLinearType}
     requested_algorithm == mip || return (lp_lower, lp_upper)
     has_mip_candidate = any(l_i < 0 < u_i for (l_i, u_i) in zip(lp_lower, lp_upper))
     has_mip_candidate || return (lp_lower, lp_upper)
 
     mip_upper = map_with_progress(
-        (x_i, l_i, u_i) -> mip_relu_upperbound(x_i, l_i, u_i, stats),
+        (x_i, l_i, u_i, bound) -> mip_relu_upperbound(x_i, l_i, u_i, stats, bound),
         "  Tightening MIP upper bounds: ",
         show_progress_bar,
         x,
         lp_lower,
         lp_upper,
+        solver_upper,
     )
     mip_lower = map_with_progress(
-        (x_i, l_i, u_i, mip_u_i) -> mip_relu_lowerbound(x_i, l_i, u_i, mip_u_i, stats),
+        (x_i, l_i, u_i, mip_u_i, bound) ->
+            mip_relu_lowerbound(x_i, l_i, u_i, mip_u_i, stats, bound),
         "  Tightening MIP lower bounds: ",
         show_progress_bar,
         x,
         lp_lower,
         lp_upper,
         mip_upper,
+        solver_lower,
     )
     return (mip_lower, mip_upper)
 end
@@ -685,7 +726,20 @@ function progressive_relu_bounds(
         show_progress_bar,
         input_bounds !== nothing,
     )
-    return mip_relu_bounds(x, lp_lower, lp_upper, requested_algorithm, stats, show_progress_bar)
+    # Near-integral MIP incumbents can exceed an exact-network bound. Check incumbents
+    # against the LP relaxation, and use the intersected bounds for pruning and the final result.
+    network_lower = isnothing(input_bounds) ? lp_lower : max.(interval_lower, lp_lower)
+    network_upper = isnothing(input_bounds) ? lp_upper : min.(interval_upper, lp_upper)
+    return mip_relu_bounds(
+        x,
+        network_lower,
+        network_upper,
+        requested_algorithm,
+        stats,
+        show_progress_bar,
+        lp_lower,
+        lp_upper,
+    )
 end
 
 function relu(x::T, l::Real, u::Real)::JuMP.AffExpr where {T<:JuMPLinearType}
@@ -1192,6 +1246,8 @@ function set_max_indexes(
     remaining_targets = target_indexes,
 )::Nothing
 
+    !isempty(remaining_targets) && issubset(remaining_targets, target_indexes) ||
+        throw(ArgumentError("remaining_targets must be a nonempty subset of target_indexes"))
     if haskey(model.ext, :MIPVerify) && model.ext[:MIPVerify].tightening_algorithm == target_lp
         nontargets = setdiff(eachindex(xs), target_indexes)
         if length(nontargets) == 1 && length(target_indexes) > 1
