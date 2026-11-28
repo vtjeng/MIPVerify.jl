@@ -194,8 +194,7 @@ end
 
 @testset "Strict witness validation and repair" begin
     Q = Rational{BigInt}
-    # Byte-normalized centers can differ from their exact byte/255 values.
-    # The inward endpoints must fit both interpretations at radius 1/10.
+    # The public box uses the exact values of the stored Float64 pixels and radius.
     center = [0.0, 1 / 255, 51 / 255, 1.0]
     # Check every cached brightness in reverse order, and the non-byte fallback.
     bytes = collect(255:-1:0) ./ 255
@@ -203,17 +202,21 @@ end
     @test witness_box([0.5, 0.25]) == compute_witness_box([0.5, 0.25])
     lower, upper = witness_box(center)
     for i in eachindex(center)
-        original = round(Int, 255 * center[i]) // 255
         @test 0 <= Q(lower[i]) <= Q(upper[i]) <= 1
-        @test abs(Q(lower[i]) - Q(center[i])) <= 1//10
-        @test abs(Q(upper[i]) - Q(center[i])) <= 1//10
-        @test abs(Q(lower[i]) - original) <= 1//10
-        @test abs(Q(upper[i]) - original) <= 1//10
+        @test abs(Q(lower[i]) - Q(center[i])) <= Q(0.1)
+        @test abs(Q(upper[i]) - Q(center[i])) <= Q(0.1)
+        @test lower[i] == 0 || Q(prevfloat(lower[i])) < Q(center[i]) - Q(0.1)
+        @test upper[i] == 1 || Q(nextfloat(upper[i])) > Q(center[i]) + Q(0.1)
     end
     # Identical nonzero columns produce an exact tie with uncertain rounded scores.
     tied = [AffineStage(sparse(reshape([1.0, 1.0], 1, 2)), zeros(2))]
     lo, hi = witness_box([0.5])
-    @test check_witness(tied, [0.5], 1, lo, hi) == "exact_rational"
+    # Two ambiguous evaluations at different pixels share the same rational weights.
+    cache = MIPVerify.BackwardBounds.exact_stage_cache()
+    @test check_witness(tied, [0.5], 1, lo, hi; exact_stages = cache) == "exact_rational"
+    converted = cache[]
+    @test check_witness(tied, hi, 1, lo, hi; exact_stages = cache) == "exact_rational"
+    @test cache[] === converted
     @test check_witness(tied, [0.7], 1, lo, hi) == "invalid"
     @test check_witness(tied, [NaN], 1, lo, hi) == "invalid"
     @test check_witness(tied, Float64[], 1, lo, hi) == "invalid"
@@ -232,9 +235,10 @@ end
     reversed = [AffineStage(cancellation[1].weights[:, [2, 1]], zeros(2))]
     @test check_witness(reversed, point, 1, lo, hi) == "invalid"
     # Binary Float64(0.1) lies above the exact decimal budget from a zero center.
-    # Its previous representable neighbor is inside that budget.
+    # That Float64 endpoint is allowed. Its next neighbor is outside the public box.
     lo_zero, hi_zero = witness_box([0.0])
-    @test check_witness(tied, [0.1], 1, lo_zero, hi_zero) == "invalid"
+    @test hi_zero == [0.1]
+    @test check_witness(tied, [nextfloat(0.1)], 1, lo_zero, hi_zero) == "invalid"
     @test check_witness(tied, [hi_zero[1]], 1, lo_zero, hi_zero) == "exact_rational"
     # At x=1/2 the target trails by one ulp. A nearby gradient step recovers
     # a strict witness, exercising repair without a sample-specific branch.
@@ -291,4 +295,23 @@ end
     @test result[:PerturbedInputValue] == [0.1]
     @test result[:PerturbationValue] == result[:PerturbedInputValue]
     @test result[:WitnessMargin] == 0
+end
+
+@testset "Constant and stable inputs in the screened fallback" begin
+    # The first two rectifiers duplicate each other; class 2 always trails by
+    # less than the solver tolerance. The third rectifier is dead over the box.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear(ones(1, 3), [-0.5, -0.5, -5.0]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0 0; 0 1 0; 0 0 1], zeros(3)),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0; 0 1; 0 0], [1e-9, 0.0]),
+        ],
+        "constant zero at second layer",
+    )
+    result = screened_test_result(net, [0.5], 1)
+    @test haskey(result, :Model)
+    @test result[:ReLUSplitCount] == 2 # Only the two first-layer crossings need binaries.
+    @test !result[:WitnessVerified]
 end

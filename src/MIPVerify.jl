@@ -231,10 +231,11 @@ The output dictionary records whether a numeric incumbent was available in `:Wit
 condition. `:WitnessPerturbationVerified` records whether the numeric input satisfied the selected
 perturbation family's input constraints. `:WitnessVerified` is true only when both checks pass for a
 numeric candidate. Available witnesses also have numeric `:PerturbedInputValue`,
-`:WitnessOutput`, `:WitnessMargin`, and `:WitnessDistance` entries. Numeric comparisons allow an
-absolute or relative tolerance of `1e-8`. An L-infinity budget uses only the relative tolerance so
-a small budget is not expanded by a larger fixed tolerance; a blur-kernel sum uses only the
-absolute tolerance so it does not grow with the channel count. These verification tolerances are
+`:WitnessOutput`, `:WitnessMargin`, and `:WitnessDistance` entries. When backward screening runs, a
+verified candidate must also pass the exact box and score checks described below. The ordinary
+numeric checks allow an absolute or relative tolerance of `1e-8`. An L-infinity budget uses only
+the relative tolerance so a small budget is not expanded by a larger fixed tolerance; a blur-kernel
+sum uses only the absolute tolerance so it does not grow with the channel count. These verification tolerances are
 deliberately stricter than typical solver primal feasibility tolerances (HiGHS defaults to `1e-7`
 and Gurobi to `1e-6`), so a solver can return an incumbent that sits on a constraint boundary yet
 fails verification. Such a result is unresolved, not a solver wrong answer; tighten the solver's
@@ -250,7 +251,12 @@ on what individual dictionary entries correspond to.
 then `d[:PerturbedInputValue]` belongs to `pp` around `input`, and
 `y[j] - y[i] ≥ margin` within the documented comparison tolerance for some
 `j ∈ target_selection` and for all `i ∉ target_selection`. These claims are checked numerically;
-a solver termination status alone does not establish them. Custom perturbation families fail this
+when the backward screen runs, corner, gradient-search and solver candidates must also lie inside
+the exact Float64 pixel budget and satisfy the score inequality on the actual network. The verifier
+uses outward-rounded score intervals and evaluates ambiguous comparisons with exact rational
+arithmetic. A solver candidate that still fails after repair has `:WitnessVerified=false`, even
+when its reported margin falls within the numerical tolerance. A solver termination status alone
+does not establish a witness. Custom perturbation families fail this
 check unless they implement `verify_perturbation_witness`.
 
 # Keyword Arguments:
@@ -285,8 +291,9 @@ check unless they implement `verify_perturbation_witness`.
     certificate or a checked corner or gradient-search witness before building a
     model. These results record `:VerificationSource` (`:backward_bound`, `:corner`, or `:pgd`),
     `:SolveStatus`, and zero `:SolveTime`. Open cases use Target LP and the requested MIP solver
-    with the computed hidden bounds. Other objectives and unsupported networks follow the usual
-    solver path. Set `backward_screen=false` for the Target LP baseline.
+    with the intersection of the backward and JuMP interval bounds. The exact witness checks
+    above apply to solver candidates on this path. Other objectives and unsupported networks follow
+    the usual solver path. Set `backward_screen=false` for the Target LP baseline.
 - `tightening_options`: Solver-specific options passed to optimizer when used to determine upper
     and lower bounds for input to nonlinear units. Note that these are only used if the
     `tightening_algorithm` is `lp`, `mip`, or `target_lp` (no solver is used when `interval_arithmetic` is used
@@ -462,11 +469,7 @@ function find_adversarial_example(
                 if !isnothing(screen) && isnothing(checked)
                     # If the raw point is inside the checked box, repair tested its scores
                     # directly before trying other points. Otherwise its coordinates failed.
-                    lo, hi = BackwardBounds.witness_box(
-                        input;
-                        radius = screen.radius,
-                        decimal_radius = false,
-                    )
+                    lo, hi = BackwardBounds.witness_box(input; radius = screen.radius)
                     if all(lo .<= vec(perturbed_input) .<= hi)
                         d[:WitnessTargetVerified] = false
                     else
