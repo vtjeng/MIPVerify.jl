@@ -96,14 +96,20 @@ function interval_stage(stage, lo, hi)
     return lower, upper
 end
 
+# Base.mightalias is internal to Julia. It detects overlapping views that an
+# identity check would miss before a coefficient vector is cleared or overwritten.
+function require_disjoint_coefficients(a, b)
+    Base.mightalias(a, b) && throw(ArgumentError("coefficient vectors must not share storage"))
+    return nothing
+end
+
 function backward_affine!(prev, stage, coeff, intercept)
     W = stage.weights
     axes(prev) == (axes(W, 1),) ||
         throw(DimensionMismatch("expected one coefficient per stage input"))
     axes(coeff) == (axes(W, 2),) ||
         throw(DimensionMismatch("expected one coefficient per stage output"))
-    Base.mightalias(prev, coeff) &&
-        throw(ArgumentError("source and destination coefficients must not overlap"))
+    require_disjoint_coefficients(prev, coeff)
     fill!(prev, 0.0)
     for j in eachindex(coeff)
         a = coeff[j]
@@ -155,10 +161,16 @@ Construct an affine upper bound on a linear objective on the outputs of affine s
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
 Optional scratch vectors must have one entry per input of their respective stages
-and be disjoint from each other and the objective. With scratch storage, the returned
+and be disjoint from the objective. Consecutive stages need disjoint scratch vectors
+because each reads the preceding step’s result. With scratch storage, the returned
 plane is `buffers[1]`; copy it before reusing those buffers if it must be retained.
 """
 function backward_plane(stages, last, coeff, hidden, buffers = nothing)
+    if !isnothing(buffers)
+        for k in 1:last
+            require_disjoint_coefficients(buffers[k], coeff)
+        end
+    end
     intercept = 0.0
     for k in last:-1:1
         prev = isnothing(buffers) ? Vector{Float64}(undef, size(stages[k].weights, 1)) : buffers[k]

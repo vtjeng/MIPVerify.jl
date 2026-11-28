@@ -171,8 +171,10 @@ end
     )
     objective = [1.0, -1.0]
     scratch = fill(5.0, 2)
+    # A zero intercept leaves only the weighted objective in this identity calculation.
     plane, _ = BB.backward_affine!(scratch, stage, objective, 0.0)
     @test plane ≈ objective
+    # A single coefficient cannot cover the two inputs or the two outputs.
     @test_throws DimensionMismatch BB.backward_affine!(zeros(1), stage, objective, 0.0)
     @test_throws DimensionMismatch BB.backward_affine!(scratch, stage, zeros(1), 0.0)
     # Distinct views overlap at the middle entry. Reject them before clearing the destination.
@@ -184,4 +186,13 @@ end
         0.0,
     )
     @test storage == 1:3
+
+    # The first stage runs last and can overwrite the objective after the second
+    # stage consumes it. Positive hidden bounds keep the intervening ReLU active.
+    stages = [stage, stage]
+    hidden = [(ones(2), fill(2.0, 2))]
+    initial_objective, initial_scratch = copy(objective), copy(scratch)
+    @test_throws ArgumentError BB.backward_plane(stages, 2, objective, hidden, [objective, scratch])
+    @test objective == initial_objective
+    @test scratch == initial_scratch
 end

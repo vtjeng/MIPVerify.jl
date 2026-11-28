@@ -5,11 +5,12 @@ The candidate reuses the coefficient arrays across these calculations. This comp
 change from the rest of #327.
 
 We measured the full wall time of `find_adversarial_example` at `c7e09bb` (before) and `9c11771`
-(after). Both revisions ran twice on the same Intel Core i7-8700K, pinned to logical CPU 2, with
-identical settings. We used Julia 1.12.6, HiGHS.jl 1.23.0 and HiGHS 1.14.0, with one Julia, BLAS and
-solver thread. The pixel budget was ±0.1. Tightening solves had a 0.2 s limit and the final solve
-had a 5 s limit. Each repetition used a fresh Julia process and one untimed warm-up call on each of
-images 33 and 480.
+(after). These measurements predate the scratch-storage checks and the later #327 solver-fallback
+changes. The final revisions will be measured together with #327 and #335. Both revisions ran twice
+on the same Intel Core i7-8700K, pinned to logical CPU 2, with identical settings. We used Julia
+1.12.6, HiGHS.jl 1.23.0 and HiGHS 1.14.0, with one Julia, BLAS and solver thread. The pixel budget
+was ±0.1. Tightening solves had a 0.2 s limit and the final solve had a 5 s limit. Each repetition
+used a fresh Julia process and one untimed warm-up call on each of images 33 and 480.
 
 The main cohort checks every rival of the true digit on the first 32 MNIST test images, with Target
 LP and zero margin. Image 480 is a separately selected case that exercises the solver fallback.
@@ -48,8 +49,10 @@ Keep the change. Reuse cut Julia allocations by 75.7 MB per call and reduced end
 23.3% ± 11.7 percentage points on the first 32 images. The one solver fallback gives limited
 evidence about solver-heavy workloads. The scratch arrays belong to a single hidden-layer
 calculation. Each affine step clears its destination, and the objective resets its active
-coefficient before the next neuron. The regression test covers a skipped lower-bound calculation
-between successive objectives. The implementation adds no dependencies or user settings.
+coefficient before the next neuron. If the reset is missing, a coefficient from the previous neuron
+can silently narrow the next range enough to exclude a reachable activation. The
+`Consecutive hidden-neuron objectives` test checks this case after a skipped lower-bound
+calculation. The implementation adds no dependencies or user settings.
 
 ## Reproduce
 
