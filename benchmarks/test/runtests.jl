@@ -166,6 +166,11 @@ end
         current.benchmark_schema_version = [BENCHMARK_SCHEMA_VERSION]
         current.semantic_outcome_schema_version = [SEMANTIC_OUTCOME_SCHEMA_VERSION]
         current.adversarial_example_objective = ["feasibility"]
+        @test !benchmark_backward_screen(legacy)
+        @test_throws ErrorException benchmark_backward_screen(current)
+        current.backward_screen = [true]
+        @test benchmark_backward_screen(current)
+        @test !benchmark_backward_screen(DataFrame(backward_screen = ["false"]))
         changed = copy(current)
         changed.num_certified_no_adversarial_example = [0]
         changed.num_time_limit_unresolved = [1]

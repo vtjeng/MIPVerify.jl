@@ -109,13 +109,15 @@ solver model. The source and zero final-solve time identify direct screening and
 · [Machine, settings, measured source hashes and analysis versions](measurement.json) ·
 [Pinned Julia environment](environment/Manifest.toml) · [Driver](run.jl)
 
+A [follow-up check on five WK17a images](relu-fallback/README.md) measures the later change to
+intersect the backward bounds with the JuMP expression bounds in solver models.
+
 ## Reproduce
 
-Use the repository revision containing this report. Its public implementation matches the measured
-production code at `26e928a423aab28df03448b6f0aad37ad9f1650d`. Copy this directory’s
-`environment/Manifest.toml` to the repository root and instantiate the benchmark workspace. The
-manifest's MIPVerify path is relative to the root. Download the model and dataset once before
-starting concurrent workers.
+Check out `c7e09bb` to reproduce these runs using both the archived driver and the measured solver
+implementation (`26e928a`). Copy this directory’s `environment/Manifest.toml` to the repository root
+and instantiate the benchmark workspace. The manifest's MIPVerify path is relative to the root.
+Download the model and dataset once before starting concurrent workers.
 
 ```sh
 cp benchmarks/reports/2026-11-28-public-default/environment/Manifest.toml Manifest.toml

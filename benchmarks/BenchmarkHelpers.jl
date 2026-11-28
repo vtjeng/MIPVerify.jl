@@ -22,6 +22,7 @@ export parse_args,
     load_dependency_snapshot,
     write_dependency_snapshot,
     benchmark_objective,
+    benchmark_backward_screen,
     benchmark_schema_version,
     semantic_outcome_schema_version,
     semantic_partition_columns_present,
@@ -211,6 +212,16 @@ function benchmark_objective(metrics::DataFrame)::String
     recorded_schema <= LAST_PRE_OBJECTIVE_SCHEMA_VERSION ||
         error("Benchmark schema $recorded_schema is missing adversarial_example_objective.")
     return CLOSEST_OBJECTIVE
+end
+
+# Schema 7 introduced screening and records the setting even for disabled runs.
+function benchmark_backward_screen(metrics::DataFrame)::Bool
+    if :backward_screen in propertynames(metrics) && !ismissing(metrics[1, :backward_screen])
+        return parse(Bool, string(metrics[1, :backward_screen]))
+    end
+    schema = benchmark_schema_version(metrics)
+    schema < 7 || error("Benchmark schema $schema is missing backward_screen.")
+    return false
 end
 
 """
