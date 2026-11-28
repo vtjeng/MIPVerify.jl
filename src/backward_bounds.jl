@@ -109,6 +109,12 @@ end
 
 function backward_affine!(prev, stage, coeff, intercept)
     W = stage.weights
+    axes(prev) == (axes(W, 1),) ||
+        throw(DimensionMismatch("expected one coefficient per stage input"))
+    axes(coeff) == (axes(W, 2),) ||
+        throw(DimensionMismatch("expected one coefficient per stage output"))
+    Base.mightalias(prev, coeff) &&
+        throw(ArgumentError("source and destination coefficients must not overlap"))
     fill!(prev, 0.0)
     for j in eachindex(coeff)
         a = coeff[j]
@@ -159,6 +165,9 @@ Construct an affine upper bound on a linear objective on the outputs of affine s
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
+Optional scratch vectors must have one entry per input of their respective stages
+and be disjoint from each other and the objective. With scratch storage, the returned
+plane is `buffers[1]`; copy it before reusing those buffers if it must be retained.
 """
 function backward_plane(stages, last, coeff, hidden, buffers = nothing)
     intercept = 0.0
@@ -225,7 +234,7 @@ function hidden_bounds(stages, x; radius::Float64 = 0.1)
                 coeff[j] = 1
                 u[j] =
                     min(u[j], backward_upper(stages, k, coeff, hidden, input_lo, input_hi, buffers))
-                if u[j] > 0
+                if !(u[j] <= 0)
                     coeff[j] = -1
                     l[j] = max(
                         l[j],

@@ -8,8 +8,8 @@ We measured the full wall time of `find_adversarial_example` at `c7e09bb` (befor
 (after). Both revisions ran twice on the same Intel Core i7-8700K, pinned to logical CPU 2, with
 identical settings. We used Julia 1.12.6, HiGHS.jl 1.23.0 and HiGHS 1.14.0, with one Julia, BLAS and
 solver thread. The pixel budget was ±0.1. Tightening solves had a 0.2 s limit and the final solve
-had a 5 s limit. Each repetition used a fresh Julia process and untimed warm-up calls on images 33
-and 480 for each mode.
+had a 5 s limit. Each repetition used a fresh Julia process and one untimed warm-up call on each of
+images 33 and 480.
 
 The main cohort checks every rival of the true digit on the first 32 MNIST test images, with Target
 LP and zero margin. Image 480 is a separately selected case that exercises the solver fallback.
@@ -59,8 +59,12 @@ each run a separate output path.
 
 ```sh
 OPENBLAS_NUM_THREADS=1 JULIA_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 2 \
-  julia --project=benchmarks "$probe" before-1.csv
+  julia --project=benchmarks "$probe" before-1.csv before 1
 ```
+
+Use the version and repeat labels `before 1`, `after 1`, `after 2`, and `before 2`. Each file
+already has the columns of `observations.csv`. To assemble the archive, keep the first header and
+concatenate the data rows in this order: before 1, before 2, after 1, after 2.
 
 [Driver](paired.jl) · [Raw public-call observations](observations.csv) ·
 [Pinned environment and setup](../2026-11-28-public-default/README.md#reproduce)

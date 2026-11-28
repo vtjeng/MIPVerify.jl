@@ -20,14 +20,17 @@ function trial(nn, x, label)
     )
 end
 
-function main(output)
+function main(output, version, repeat)
     nn = MIPVerify.get_example_network_params("MNIST.WK17a_linf0.1_authors")
     data = MIPVerify.read_datasets("MNIST").test
     for i in (33, 480)
         trial(nn, MIPVerify.get_image(data, i), MIPVerify.get_label(data, i) + 1)
     end
     open(output, "w") do io
-        println(io, "workload,image,seconds,bytes,gc_seconds,status,verified,source,model")
+        println(
+            io,
+            "version,repeat,workload,image,seconds,bytes,gc_seconds,status,verified,source,model",
+        )
         for (name, ids) in (("untargeted", 1:32), ("fallback", [480]))
             for i in ids
                 x = MIPVerify.get_image(data, i)
@@ -38,6 +41,8 @@ function main(output)
                     io,
                     join(
                         (
+                            version,
+                            repeat,
                             name,
                             i,
                             m.time,
@@ -56,4 +61,4 @@ function main(output)
         end
     end
 end
-main(only(ARGS))
+main(ARGS...)

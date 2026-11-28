@@ -130,13 +130,15 @@ end
 
 @testset "Consecutive hidden-neuron objectives" begin
     # Two copies of x cancel in the first objective. Back-substitution proves
-    # it negative and skips its lower bound. The next objective is 2x.
+    # it equals the bias -0.1 and skips its lower bound. The next objective
+    # is 2x - x = x. Both of its bounds need back-substitution to recover x.
     net = MIPVerify.Sequential(
         [
             MIPVerify.Linear(ones(1, 2), zeros(2)),
             MIPVerify.ReLU(),
-            MIPVerify.Linear([1.0 1.0; -1.0 1.0], [-0.1, 0.0]),
+            MIPVerify.Linear([1.0 2.0; -1.0 -1.0], [-0.1, 0.0]),
             MIPVerify.ReLU(),
+            # A final affine layer makes this a complete network with two hidden layers.
             MIPVerify.Linear(ones(2, 1), zeros(1)),
         ],
         "shared inputs",
@@ -147,6 +149,32 @@ end
     hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.25)
     lower, upper = hidden[2]
     @test upper[1] < 0
-    @test lower[2] ≈ 2 * only(lo)
-    @test upper[2] ≈ 2 * only(hi)
+    @test lower[2] ≈ only(lo)
+    @test upper[2] ≈ only(hi)
+end
+
+@testset "Backward affine scratch storage" begin
+    BB = MIPVerify.BackwardBounds
+    # An identity stage preserves both objective coefficients and exposes stale scratch entries.
+    stage = only(
+        BB.compile_stages(
+            MIPVerify.Sequential([MIPVerify.Linear([1.0 0.0; 0.0 1.0], zeros(2))], "identity"),
+            (2,),
+        ),
+    )
+    objective = [1.0, -1.0]
+    scratch = fill(5.0, 2)
+    plane, _ = BB.backward_affine!(scratch, stage, objective, 0.0)
+    @test plane ≈ objective
+    @test_throws DimensionMismatch BB.backward_affine!(zeros(1), stage, objective, 0.0)
+    @test_throws DimensionMismatch BB.backward_affine!(scratch, stage, zeros(1), 0.0)
+    # Distinct views overlap at the middle entry. Reject them before clearing the destination.
+    storage = collect(1.0:3.0)
+    @test_throws ArgumentError BB.backward_affine!(
+        view(storage, 1:2),
+        stage,
+        view(storage, 2:3),
+        0.0,
+    )
+    @test storage == 1:3
 end
