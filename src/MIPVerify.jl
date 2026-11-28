@@ -269,7 +269,9 @@ then `d[:PerturbedInputValue]` belongs to `pp` around `input`, and
 for supported zero-margin, single-non-target feasibility checks, every witness must also lie
 inside the exact Float64 pixel budget and satisfy the score inequality on the actual network. The verifier
 uses outward-rounded score intervals and evaluates ambiguous comparisons with exact rational
-arithmetic. A solver candidate that still fails after repair has `:WitnessVerified=false`, even
+arithmetic. If exact arithmetic confirms a corner but the network’s numeric forward pass misses
+the required margin beyond tolerance, the verifier continues to the solver. A solver candidate
+that still fails after repair has `:WitnessVerified=false`, even
 when its reported margin falls within the numerical tolerance. A solver termination status alone
 does not establish a witness. Custom perturbation families fail this
 check unless they implement `verify_perturbation_witness`.
