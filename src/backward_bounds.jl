@@ -107,9 +107,9 @@ function interval_stage(stage, lo, hi)
     return lower, upper
 end
 
-function backward_affine(stage, coeff, intercept)
+function backward_affine!(prev, stage, coeff, intercept)
     W = stage.weights
-    prev = zeros(size(W, 1))
+    fill!(prev, 0.0)
     for j in eachindex(coeff)
         a = coeff[j]
         iszero(a) && continue
@@ -160,10 +160,11 @@ Construct an affine upper bound on a linear objective on the outputs of affine s
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
 """
-function backward_plane(stages, last, coeff, hidden)
+function backward_plane(stages, last, coeff, hidden, buffers = nothing)
     intercept = 0.0
     for k in last:-1:1
-        coeff, intercept = backward_affine(stages[k], coeff, intercept)
+        prev = isnothing(buffers) ? Vector{Float64}(undef, size(stages[k].weights, 1)) : buffers[k]
+        coeff, intercept = backward_affine!(prev, stages[k], coeff, intercept)
         if k > 1
             intercept = backward_relu!(coeff, intercept, hidden[k-1]...)
         end
@@ -171,8 +172,8 @@ function backward_plane(stages, last, coeff, hidden)
     return coeff, intercept
 end
 
-function backward_upper(stages, last, coeff, hidden, input_lo, input_hi)
-    plane, intercept = backward_plane(stages, last, coeff, hidden)
+function backward_upper(stages, last, coeff, hidden, input_lo, input_hi, buffers)
+    plane, intercept = backward_plane(stages, last, coeff, hidden, buffers)
     return upper_at_box(plane, intercept, input_lo, input_hi)
 end
 
@@ -216,14 +217,22 @@ function hidden_bounds(stages, x; radius::Float64 = 0.1)
     for (k, stage) in enumerate(stages[1:(end-1)])
         l, u = interval_stage(stage, lo, hi)
         if k > 1
+            # Each direction overwrites the coefficients at every preceding stage.
+            buffers = [Vector{Float64}(undef, size(stages[i].weights, 1)) for i in 1:k]
+            coeff = zeros(length(u))
             for j in eachindex(u)
                 u[j] <= 0 && continue
-                coeff = zeros(length(u))
                 coeff[j] = 1
-                u[j] = min(u[j], backward_upper(stages, k, coeff, hidden, input_lo, input_hi))
-                u[j] <= 0 && continue
-                coeff[j] = -1
-                l[j] = max(l[j], -backward_upper(stages, k, coeff, hidden, input_lo, input_hi))
+                u[j] =
+                    min(u[j], backward_upper(stages, k, coeff, hidden, input_lo, input_hi, buffers))
+                if u[j] > 0
+                    coeff[j] = -1
+                    l[j] = max(
+                        l[j],
+                        -backward_upper(stages, k, coeff, hidden, input_lo, input_hi, buffers),
+                    )
+                end
+                coeff[j] = 0
             end
         end
         push!(hidden, (l, u))

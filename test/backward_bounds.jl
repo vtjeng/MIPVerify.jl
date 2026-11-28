@@ -127,3 +127,26 @@ using MIPVerify
     @test stats.relu_layers[1].tightening_algorithm == "backward"
     @test stats.current_relu_layer_index == 0
 end
+
+@testset "Consecutive hidden-neuron objectives" begin
+    # Two copies of x cancel in the first objective. Back-substitution proves
+    # it negative and skips its lower bound. The next objective is 2x.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear(ones(1, 2), zeros(2)),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 1.0; -1.0 1.0], [-0.1, 0.0]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear(ones(2, 1), zeros(1)),
+        ],
+        "shared inputs",
+    )
+    BB = MIPVerify.BackwardBounds
+    # On [1/4, 3/4], interval arithmetic alone leaves the first unit open.
+    stages = BB.compile_stages(net, (1,))
+    hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.25)
+    lower, upper = hidden[2]
+    @test upper[1] < 0
+    @test lower[2] ≈ 2 * only(lo)
+    @test upper[2] ≈ 2 * only(hi)
+end
