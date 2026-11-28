@@ -515,7 +515,15 @@ once before an affine layer. Pixels must be Float64 values in [0, 1].
 The result retains the hidden bounds and corner choices for witness search or a later
 solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
 """
-function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
+function screen(
+    nn,
+    input,
+    non_targets,
+    targets;
+    radius = 0.1,
+    margin = 0,
+    reference_scores = nothing,
+)
     nn isa MIPVerify.Sequential && input isa Array{Float64} && radius isa Float64 || return nothing
     isfinite(radius) && radius >= 0 && all(v -> isfinite(v) && 0 <= v <= 1, input) || return nothing
     stages = try
@@ -536,15 +544,23 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, count)
+    order = eachindex(refs)
+    if length(refs) > 1 && !isnothing(reference_scores)
+        order = sort(collect(order); by = i -> reference_scores[refs[i]], rev = true)
+    end
     for target in selected
         # One impossible comparison excludes the target. Otherwise keep the
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
-        for reference in refs
+        best_index = typemax(Int)
+        for i in order
+            reference = refs[i]
             plane, intercept = margin_plane(stages, hidden, reference, target)
             bound = upper_at_box(plane, intercept, input_lower, input_upper)
             isfinite(bound) || return nothing
-            if bound < upper
+            # Preserve the original corner choice when two open bounds tie.
+            if bound < upper || (bound == upper && i < best_index)
+                best_index = i
                 upper = bound
                 upper < margin && break
                 corners[target] = plane .> 0
