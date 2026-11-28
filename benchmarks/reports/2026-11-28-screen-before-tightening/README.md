@@ -96,3 +96,11 @@ probe=benchmarks/reports/2026-11-28-screen-before-tightening/run.jl
 OPENBLAS_NUM_THREADS=1 JULIA_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 2 julia --project=benchmarks "$probe" /tmp/first-eight.csv
 OPENBLAS_NUM_THREADS=1 JULIA_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 2 julia --project=benchmarks "$probe" /tmp/fallback.csv fallback
 ```
+
+## Order the non-target comparisons by original score
+
+On the first 32 targeted images, full public-call times were 13.39 s → 12.65 s on WK17a and 39.52 s
+→ 39.35 s on RSL18a. The end-to-end differences on both classifiers were within repeat variation. I
+recommend keeping the original label order for release unless a larger comparison shows a gain. The
+ordering experiment remains on #335 for review.
+[Paired measurements and outcomes](reference-order/README.md)
