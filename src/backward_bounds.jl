@@ -59,17 +59,6 @@ function compile_stages(nn::MIPVerify.Sequential, shape)
             flattened = true
             ids = p(collect(ids))
         elseif p isa MIPVerify.ReLU
-            # The first hidden layer is already bounded by interval arithmetic.
-            # Later overrides can change tightening and must retain their solver path.
-            permitted_override =
-                length(stages) == 1 && p.tightening_algorithm == MIPVerify.interval_arithmetic
-            p.tightening_algorithm === nothing ||
-                permitted_override ||
-                throw(
-                    ArgumentError(
-                        "this ReLU tightening override requires the ordinary solver path",
-                    ),
-                )
             expect_relu || throw(ArgumentError("Expected affine layer before ReLU"))
             expect_relu = false
         else
@@ -484,18 +473,9 @@ function search_checked_witness(
 end
 
 
-"""
-    screen(nn, input, true_label, targets; radius=0.1)
-
-Compute affine upper bounds for the requested target scores minus `true_label`.
-Return `nothing` when the network or numeric representation is unsupported. Supported
-networks alternate finite Float32/Float64 Conv2d/Linear and ReLU layers, optionally flattening
-once before an affine layer. Pixels must be Float64 values in [0, 1].
-
-The result retains the hidden bounds and corner choices for witness search or a later
-solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
-"""
-function screen(nn, input, true_label, targets; radius = 0.1)
+# Preparing a point check only compiles the layers. It does not bound any neuron
+# over the perturbation box or search for candidates.
+function prepare_witness_check(nn, input, true_label, targets; radius)
     nn isa MIPVerify.Sequential && input isa Array{Float64} && radius isa Float64 || return nothing
     isfinite(radius) && radius >= 0 && all(v -> isfinite(v) && 0 <= v <= 1, input) || return nothing
     stages = try
@@ -510,26 +490,58 @@ function screen(nn, input, true_label, targets; radius = 0.1)
     all(j -> j isa Integer && 1 <= j <= count && j != true_label, selected) || return nothing
     selected = unique(Int.(selected))
     isempty(selected) && return nothing
+    return (; stages, true_label, targets = selected, exact_stages = exact_stage_cache(), radius)
+end
+
+"""
+    screen(nn, input, true_label, targets; radius=0.1)
+
+Compute affine upper bounds for the requested target scores minus `true_label`.
+Return `nothing` when the network or numeric representation is unsupported. Supported
+networks alternate finite Float32/Float64 Conv2d/Linear and ReLU layers, optionally flattening
+once before an affine layer. Pixels must be Float64 values in [0, 1].
+
+The result retains the hidden bounds and corner choices for witness search or a later
+solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
+"""
+function screen(nn, input, true_label, targets; radius = 0.1)
+    check = prepare_witness_check(nn, input, true_label, targets; radius)
+    return isnothing(check) ? nothing : screen(nn, check, input)
+end
+
+function screen(nn, check::NamedTuple, input)
+    # Only the bound calculation can override a requested tightening algorithm.
+    # Compiling the same layers to check a single point never tightens them.
+    relus = Iterators.filter(layer -> layer isa MIPVerify.ReLU, nn.layers)
+    for (i, layer) in enumerate(relus)
+        method = layer.tightening_algorithm
+        if !isnothing(method) && !(i == 1 && method == MIPVerify.interval_arithmetic)
+            return nothing
+        end
+    end
+    (; stages, true_label, targets, radius) = check
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
     corners = Dict{Int,BitVector}()
-    bounds = fill(-Inf, count)
-    for target in selected
+    bounds = fill(-Inf, length(stages[end].bias))
+    for target in targets
         bounds[target] =
             margin_upper(stages, hidden, input_lower, input_upper, true_label, target, corners)
     end
-    all(j -> isfinite(bounds[j]), selected) || return nothing
-    return (;
-        stages,
-        hidden,
-        input_lower,
-        input_upper,
-        bounds,
-        corners,
-        true_label,
-        targets = selected,
-        exact_stages = exact_stage_cache(),
-        radius,
+    all(j -> isfinite(bounds[j]), targets) || return nothing
+    return (; check..., hidden, input_lower, input_upper, bounds, corners)
+end
+
+function check_witness(check::NamedTuple, input, point)
+    lower, upper = witness_box(input; radius = check.radius)
+    return check_witness(
+        check.stages,
+        vec(point),
+        check.true_label,
+        lower,
+        upper;
+        check.targets,
+        check.exact_stages,
     )
 end
 

@@ -14,7 +14,13 @@ using MIPVerify.BackwardBounds:
     bounded_fallback_network,
     repair_witness
 
-function screened_test_result(network, input, label; solve_if_predicted_in_targeted = true)
+function screened_test_result(
+    network,
+    input,
+    label;
+    solve_if_predicted_in_targeted = true,
+    backward_screen = true,
+)
     # Use the package suite’s platform-default HiGHS scheduler for every model.
     # The small synthetic networks exercise the public feasibility entry point.
     return MIPVerify.find_adversarial_example(
@@ -31,6 +37,7 @@ function screened_test_result(network, input, label; solve_if_predicted_in_targe
         tightening_options = Dict("output_flag" => false, "time_limit" => 20.0),
         collect_stats = true,
         solve_if_predicted_in_targeted,
+        backward_screen,
     )
 end
 
@@ -274,15 +281,17 @@ end
         ],
         "near-tie duplicate rectifiers",
     )
-    result = screened_test_result(network, [0.5], 1)
-    @test haskey(result, :Model)
-    @test !result[:WitnessVerified]
-    @test result[:SolveStatus] in (MOI.OPTIMAL, MOI.INFEASIBLE)
-    # A solver may establish infeasibility exactly enough to reject this model.
-    # If it accepts a primal point, preserve OPTIMAL but reject that point.
-    if result[:SolveStatus] == MOI.OPTIMAL
-        @test result[:WitnessAvailable]
-        @test !result[:WitnessTargetVerified]
+    for backward_screen in (false, true)
+        result = screened_test_result(network, [0.5], 1; backward_screen)
+        @test haskey(result, :Model)
+        @test !result[:WitnessVerified]
+        @test result[:SolveStatus] in (MOI.OPTIMAL, MOI.INFEASIBLE)
+        # A solver may establish infeasibility exactly enough to reject this model.
+        # If it accepts a primal point, preserve OPTIMAL but reject that point.
+        if result[:SolveStatus] == MOI.OPTIMAL
+            @test result[:WitnessAvailable]
+            @test !result[:WitnessTargetVerified]
+        end
     end
 end
 
@@ -290,11 +299,53 @@ end
     # The only witness for x >= Float64(0.1) is the upper endpoint. A proposal
     # rounded into the narrower decimal interval misses this exact tie by one ulp.
     network = MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0], [0.1, 0.0])], "boundary tie")
-    result = screened_test_result(network, [0.0], 1)
-    @test result[:WitnessVerified]
-    @test result[:PerturbedInputValue] == [0.1]
-    @test result[:PerturbationValue] == result[:PerturbedInputValue]
-    @test result[:WitnessMargin] == 0
+    for backward_screen in (false, true)
+        result = screened_test_result(network, [0.0], 1; backward_screen)
+        @test result[:WitnessVerified]
+        @test result[:PerturbedInputValue] == [0.1]
+        @test result[:PerturbationValue] == result[:PerturbedInputValue]
+        @test result[:WitnessMargin] == 0
+        @test haskey(result, :Model) == !backward_screen
+    end
+end
+
+@testset "Original-input shortcuts require an exact score comparison" begin
+    # In Float64 the first logit can round to zero and tie the second one. At
+    # this input its exact value is -eps()/4. Class 1 cannot be a shortcut.
+    net = MIPVerify.Sequential(
+        [MIPVerify.Linear([1.0 0.0; -eps()/4 0.0; -1.0 0.0], zeros(2))],
+        "rounded original tie",
+    )
+    input = ones(3)
+    for backward_screen in (false, true)
+        result = screened_test_result(
+            net,
+            input,
+            2;
+            backward_screen,
+            solve_if_predicted_in_targeted = false,
+        )
+        @test haskey(result, :SolveStatus)
+        if result[:WitnessVerified]
+            @test result[:PerturbedInputValue] != input
+        end
+    end
+end
+
+@testset "Solver repair returns the verified pixel coordinates" begin
+    # At zero the rival trails by 1e-9, within solver tolerance. Any accepted
+    # image must actually reach the threshold even if the solver proposed zero.
+    threshold = 1e-9
+    net = MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0], [threshold, 0.0])], "nearby witness")
+    for backward_screen in (false, true)
+        result = screened_test_result(net, [0.0], 1; backward_screen)
+        @test result[:WitnessVerified]
+        point = result[:PerturbedInputValue]
+        @test threshold <= only(point) <= 0.1
+        @test result[:WitnessOutput] == net(point)
+        @test result[:WitnessDistance] == only(point)
+        @test result[:PerturbationValue] == point
+    end
 end
 
 @testset "Constant and stable inputs in the screened fallback" begin
