@@ -285,6 +285,7 @@ end
         result = screened_test_result(network, [0.5], 1; backward_screen)
         @test haskey(result, :Model)
         @test !result[:WitnessVerified]
+        @test result[:SolveStatus] == JuMP.termination_status(result[:Model])
         @test result[:SolveStatus] in (MOI.OPTIMAL, MOI.INFEASIBLE)
         # A solver may establish infeasibility exactly enough to reject this model.
         # If it accepts a primal point, preserve OPTIMAL but reject that point.
