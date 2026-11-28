@@ -34,8 +34,10 @@ the backward screen. An input range entirely above or below zero fixes the ReLUâ
 `lp` or `mip` tightening, the solver tightens ranges that still cross zero. MIP tightening tries the
 LP relaxation first. For a multi-target request with one non-target, `target_lp` checks only the
 surviving score gaps. A time limit can leave the answer unresolved. Pass `backward_screen=false` to
-use the solver formulation directly. The default objective, `closest`, still minimizes perturbation
-distance.
+use the solver formulation directly. With either setting the verifier checks the exact pixel budget
+and the requested score margin on supported networks. If a candidate narrowly misses, it clips the
+coordinates to the budget and tries nearby points. The default objective, `closest`, still minimizes
+perturbation distance.
 
 ## Index
 

@@ -7,9 +7,9 @@ using Random
 # WK17a alternates affine layers and ReLUs. Convolutions have few input
 # connections per output pixel. Store a column per output so backward
 # propagation skips the full receptive field when its coefficient is zero.
-struct AffineStage
-    weights::SparseMatrixCSC{Float64,Int} # one column per output
-    bias::Vector{Float64}
+struct AffineStage{T}
+    weights::SparseMatrixCSC{T,Int} # one column per output
+    bias::Vector{T}
 end
 
 function affine_stage(p::MIPVerify.Conv2d, ids)
@@ -48,7 +48,7 @@ end
 
 function compile_stages(nn::MIPVerify.Sequential, shape)
     !isempty(nn.layers) || throw(ArgumentError("network must have affine layers"))
-    stages = AffineStage[]
+    stages = AffineStage{Float64}[]
     ids = reshape(1:prod(shape), shape)
     expect_relu = false
     flattened = false
@@ -245,7 +245,15 @@ function (p::PreboundedReLU)(x::Array{<:MIPVerify.JuMPLinearType})
     layer = MIPVerify.begin_relu_layer!(stats, size(x), MIPVerify.interval_arithmetic)
     layer !== nothing && (layer.tightening_algorithm = "backward")
     bounds_start = time_ns()
-    bounds = MIPVerify.consistent_relu_bounds.(x, lower, upper)
+    bounds = map(x, lower, upper) do expr, l, u
+        # JuMP may have combined shared terms or reduced the input to a constant.
+        interval = MIPVerify.IntervalArithmetic.interval(expr)
+        MIPVerify.consistent_relu_bounds(
+            expr,
+            max(l, MIPVerify.lower_bound(interval)),
+            min(u, MIPVerify.upper_bound(interval)),
+        )
+    end
     lower, upper = first.(bounds), last.(bounds)
     bounds_time = MIPVerify.elapsed_seconds(bounds_start)
     constraints_start = time_ns()
@@ -306,24 +314,16 @@ function confirms_witness(stages, z, y, j; margin = 0)
     return iszero(margin) ? lo[j] > reference : gap_at_least(lo[j], reference, margin)
 end
 
-# Historical MNIST measurements used exact radius 1/10 and both stored and byte/255
-# centers. Public witness validation can set decimal_radius=false to match its
-# Float64 perturbation family exactly. These inward endpoints constrain witnesses only.
-function compute_witness_box(x; radius::Float64 = 0.1, decimal_radius::Bool = true)
+# Round witness endpoints inward with respect to the stored pixels and Float64 budget.
+function compute_witness_box(x; radius::Float64 = 0.1)
     Q = Rational{BigInt}
     isfinite(radius) && radius >= 0 || throw(ArgumentError("radius must be finite and nonnegative"))
-    exact_radius = decimal_radius && radius == 0.1 ? Q(1//10) : Q(radius)
+    exact_radius = Q(radius)
     pixels = vec(x)
-    bytes = round.(Int, 255 .* pixels)
-    byte_centers = all(pixels .== bytes ./ 255)
     lower, upper = zeros(length(pixels)), zeros(length(pixels))
     for i in eachindex(pixels)
         center = Q(pixels[i])
         l, u = max(Q(0), center - exact_radius), min(Q(1), center + exact_radius)
-        if byte_centers && decimal_radius && radius == 0.1
-            original = Q(bytes[i]) / 255
-            l, u = max(l, original - exact_radius), min(u, original + exact_radius)
-        end
         lower[i], upper[i] = Float64(l), Float64(u)
         Q(lower[i]) < l && (lower[i] = nextfloat(lower[i]))
         Q(upper[i]) > u && (upper[i] = prevfloat(upper[i]))
@@ -334,23 +334,28 @@ end
 # MNIST reuses the same 256 centers. Compute their exact inward rounding once.
 const BYTE_WITNESS_LOWER, BYTE_WITNESS_UPPER = compute_witness_box(collect(0:255) ./ 255)
 
-function witness_box(x; radius::Float64 = 0.1, decimal_radius::Bool = true)
+function witness_box(x; radius::Float64 = 0.1)
     pixels = vec(x)
     bytes = round.(Int, 255 .* pixels)
-    if decimal_radius &&
-       radius == 0.1 &&
+    if radius == 0.1 &&
        all(i -> 0 <= bytes[i] <= 255 && pixels[i] == bytes[i] / 255, eachindex(pixels))
         indices = bytes .+ 1
         return BYTE_WITNESS_LOWER[indices], BYTE_WITNESS_UPPER[indices]
     end
-    return compute_witness_box(x; radius, decimal_radius)
+    return compute_witness_box(x; radius)
 end
 
-function exact_scores(stages, z)
+# A screen owns its rational weights. Only an ambiguous score comparison builds them.
+exact_stage_cache() = Ref{Vector{AffineStage{Rational{BigInt}}}}()
+
+function exact_scores(stages, z, cache = exact_stage_cache())
     Q = Rational{BigInt}
+    if !isassigned(cache)
+        cache[] = [AffineStage(Q.(stage.weights), Q.(stage.bias)) for stage in stages]
+    end
     values = Q.(z)
-    for (k, stage) in enumerate(stages)
-        values = transpose(Q.(stage.weights)) * values + Q.(stage.bias)
+    for (k, stage) in enumerate(cache[])
+        values = transpose(stage.weights) * values + stage.bias
         k < length(stages) && (values = max.(values, 0))
     end
     return values
@@ -364,6 +369,7 @@ function check_witness(
     y,
     lower,
     upper;
+    exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(stages[end].bias), y),
     margin = 0,
 )
@@ -381,7 +387,7 @@ function check_witness(
     any(gap_at_least(lo[j], reference_upper, margin) for j in targets) && return "outward_interval"
     reference_lower = maximum(i -> lo[i], refs)
     all(gap_below(hi[j], reference_lower, margin) for j in targets) && return "invalid"
-    scores = exact_scores(stages, z)
+    scores = exact_scores(stages, z, exact_stages)
     threshold = maximum(i -> scores[i], refs) + Rational{BigInt}(margin)
     return any(scores[j] >= threshold for j in targets) ? "exact_rational" : "invalid"
 end
@@ -395,15 +401,15 @@ function repair_witness(
     proposed,
     y;
     radius::Float64 = 0.1,
-    decimal_radius::Bool = true,
+    exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(stages[end].bias), y),
     margin = 0,
 )
     proposed === nothing && return nothing
     length(proposed) == length(x) && all(isfinite, proposed) || return nothing
-    lower, upper = witness_box(x; radius, decimal_radius)
+    lower, upper = witness_box(x; radius)
     z = clamp.(vec(proposed), lower, upper)
-    proof = check_witness(stages, z, y, lower, upper; targets, margin)
+    proof = check_witness(stages, z, y, lower, upper; targets, margin, exact_stages)
     proof != "invalid" && return (witness = reshape(z, size(x)), proof = proof)
     for step in (1e-9, 1e-7, 1e-5, 1e-3, 0.02)
         act = forward(stages, z)
@@ -416,7 +422,7 @@ function repair_witness(
             k > 1 && (gradient[act[k] .<= 0] .= 0)
         end
         trial = clamp.(z + step * sign.(gradient), lower, upper)
-        proof = check_witness(stages, trial, y, lower, upper; targets, margin)
+        proof = check_witness(stages, trial, y, lower, upper; targets, margin, exact_stages)
         proof != "invalid" && return (witness = reshape(trial, size(x)), proof = proof)
         current = act[end][target] - act[end][reference]
         scores = last(forward(stages, trial))
@@ -427,21 +433,7 @@ function repair_witness(
     return nothing
 end
 
-function find_box_witness(
-    stages,
-    x,
-    y,
-    bounds;
-    radius::Float64 = 0.1,
-    decimal_radius::Bool = true,
-    margin = 0,
-)
-    # Retain the historical starts at radius .1; other radii use exact inward endpoints.
-    lo, hi = if decimal_radius && radius == 0.1
-        max.(0.0, vec(x) .- radius .+ 4eps()), min.(1.0, vec(x) .+ radius .- 4eps())
-    else
-        witness_box(x; radius, decimal_radius)
-    end
+function find_box_witness(stages, x, y, bounds, lo, hi; margin = 0)
     rng = MersenneTwister(1)
     for j in sortperm(bounds, rev = true)
         bounds[j] < margin && continue
@@ -479,15 +471,15 @@ function search_checked_witness(
     bounds,
     corners;
     radius::Float64 = 0.1,
-    decimal_radius::Bool = true,
+    exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(bounds), y),
     margin = 0,
 )
-    lower, upper = witness_box(x; radius, decimal_radius)
+    lower, upper = witness_box(x; radius)
     for target in sortperm(bounds; rev = true)
         bounds[target] < margin && break
         point = ifelse.(corners[target], upper, lower)
-        proof = check_witness(stages, point, y, lower, upper; targets, margin)
+        proof = check_witness(stages, point, y, lower, upper; targets, margin, exact_stages)
         if proof != "invalid"
             return (
                 witness = reshape(point, size(x)),
@@ -497,25 +489,17 @@ function search_checked_witness(
             )
         end
     end
-    proposed = find_box_witness(stages, x, y, bounds; radius, decimal_radius, margin)
-    checked = repair_witness(stages, x, proposed, y; radius, decimal_radius, targets, margin)
+    proposed = find_box_witness(stages, x, y, bounds, lower, upper; margin)
+    checked = repair_witness(stages, x, proposed, y; radius, targets, margin, exact_stages)
     checked === nothing && return nothing
     return (; checked..., source = "ascent", repaired = vec(checked.witness) != vec(proposed))
 end
 
 
-"""
-    screen(nn, input, non_targets, targets; radius=0.1, margin=0)
-
-Bound each requested target score minus the highest non-target score.
-Return `nothing` when the network or numeric representation is unsupported. Supported
-networks alternate finite Float32/Float64 Conv2d/Linear and ReLU layers, optionally flattening
-once before an affine layer. Pixels must be Float64 values in [0, 1].
-
-The result retains the hidden bounds and corner choices for witness search or a later
-solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
-"""
-function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
+# Preparing a point check only compiles the layers. It does not bound any neuron
+# over the perturbation box or search for candidates.
+function prepare_witness_check(nn, input, non_targets, targets; radius, margin)
+    margin isa Union{Integer,AbstractFloat,Rational} && isfinite(margin) || return nothing
     nn isa MIPVerify.Sequential && input isa Array{Float64} && radius isa Float64 || return nothing
     isfinite(radius) && radius >= 0 && all(v -> isfinite(v) && 0 <= v <= 1, input) || return nothing
     stages = try
@@ -532,15 +516,43 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
     all(j -> j isa Integer && 1 <= j <= count && j ∉ refs, selected) || return nothing
     selected = unique(Int.(selected))
     isempty(selected) && return nothing
+    return (;
+        stages,
+        non_targets = refs,
+        targets = selected,
+        exact_stages = exact_stage_cache(),
+        radius,
+        margin,
+    )
+end
+
+"""
+    screen(nn, input, non_targets, targets; radius=0.1, margin=0)
+
+Bound each requested target score minus the highest non-target score.
+Return `nothing` when the network or numeric representation is unsupported. Supported
+networks alternate finite Float32/Float64 Conv2d/Linear and ReLU layers, optionally flattening
+once before an affine layer. Pixels must be Float64 values in [0, 1].
+
+The result retains the hidden bounds and corner choices for witness search or a later
+solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
+"""
+function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
+    check = prepare_witness_check(nn, input, non_targets, targets; radius, margin)
+    return isnothing(check) ? nothing : screen(check, input)
+end
+
+function screen(check::NamedTuple, input)
+    (; stages, non_targets, targets, radius, margin) = check
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
     corners = Dict{Int,BitVector}()
-    bounds = fill(-Inf, count)
-    for target in selected
+    bounds = fill(-Inf, length(stages[end].bias))
+    for target in targets
         # One impossible comparison excludes the target. Otherwise keep the
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
-        for reference in refs
+        for reference in non_targets
             plane, intercept = margin_plane(stages, hidden, reference, target)
             bound = upper_at_box(plane, intercept, input_lower, input_upper)
             isfinite(bound) || return nothing
@@ -552,17 +564,20 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
         end
         bounds[target] = upper
     end
-    return (;
-        stages,
-        hidden,
-        input_lower,
-        input_upper,
-        bounds,
-        corners,
-        non_targets = refs,
-        margin,
-        targets = selected,
-        radius,
+    return (; check..., hidden, input_lower, input_upper, bounds, corners)
+end
+
+function check_witness(check::NamedTuple, input, point)
+    lower, upper = witness_box(input; radius = check.radius)
+    return check_witness(
+        check.stages,
+        vec(point),
+        check.non_targets,
+        lower,
+        upper;
+        check.targets,
+        check.exact_stages,
+        check.margin,
     )
 end
 
@@ -574,32 +589,19 @@ search_checked_witness(result::NamedTuple, input) = search_checked_witness(
     result.corners;
     radius = result.radius,
     targets = result.targets,
+    exact_stages = result.exact_stages,
     margin = result.margin,
 )
 
-function repair_witness(result::NamedTuple, input, proposed)
-    # Keep already checked historical candidates unchanged. Only a failed repair
-    # needs the public API's exact Float64 perturbation-box endpoints.
-    checked = repair_witness(
-        result.stages,
-        input,
-        proposed,
-        result.non_targets;
-        radius = result.radius,
-        targets = result.targets,
-        margin = result.margin,
-    )
-    checked !== nothing && return checked
-    return repair_witness(
-        result.stages,
-        input,
-        proposed,
-        result.non_targets;
-        radius = result.radius,
-        decimal_radius = false,
-        targets = result.targets,
-        margin = result.margin,
-    )
-end
+repair_witness(result::NamedTuple, input, proposed) = repair_witness(
+    result.stages,
+    input,
+    proposed,
+    result.non_targets;
+    radius = result.radius,
+    targets = result.targets,
+    exact_stages = result.exact_stages,
+    margin = result.margin,
+)
 
 end # module BackwardBounds

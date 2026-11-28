@@ -56,7 +56,7 @@ reduction in bound solves. Its timings do not resolve an end-to-end speed differ
 [Per-call data](fallback-bound-reuse.csv).
 
 To reproduce, run [the same driver](reuse_bounds.jl) sequentially against each checkout’s benchmark
-environment on the same CPU. Pass the output CSV path and the version label (`before` or `after`).
+environment on the same CPU. Pass the output CSV path and the version label (`before` or `reused`).
 The driver omits warm-up calls. Keep the header from the before file and append the rows of the
 after file to reproduce the archived CSV format.
 
@@ -79,8 +79,8 @@ in interval-arithmetic mode and three bound solves in Target LP on each repeat. 
 reductions were 0.5 ± 2.4 percentage points for interval arithmetic and 1.3 ± 8.1 for Target LP. The
 allowances use the larger within-version repeat spread divided by that version’s mean. Neither time
 difference clears repeat variation on this image. To reproduce, run the [driver](reuse_bounds.jl) on
-each checkout with the output CSV path, the version label, and `all-rivals`. Combine the before and
-after rows as above. [Per-call data](partial-target-pruning.csv).
+each checkout with the output CSV path, the version label (`before` or `after`), and `all-rivals`.
+Combine the before and after rows as above. [Per-call data](partial-target-pruning.csv).
 
 ### Reproduce
 

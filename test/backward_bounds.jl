@@ -26,13 +26,24 @@ using MIPVerify
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0
     @test BB.repair_witness(isolated, [0.4], [0.4]) === nothing
+    # The input array must store Float64 pixels.
     @test BB.screen(network, Float32[0.5], 1, [2]) === nothing
+    # The target must differ from the reference class.
     @test BB.screen(network, [0.5], 1, [1]) === nothing
+    # Class 4 is outside this network’s three outputs.
     @test BB.screen(network, [0.5], 1, [4]) === nothing
+    # Target indices must be integers.
     @test BB.screen(network, [0.5], 1, [2.0]) === nothing
+    # Nonfinite pixels have no valid input box.
     @test BB.screen(network, [NaN], 1, [2]) === nothing
+    # The radius must be finite.
     @test BB.screen(network, [0.5], 1, [2]; radius = Inf) === nothing
+    # The radius must be nonnegative.
     @test BB.screen(network, [0.5], 1, [2]; radius = -0.1) === nothing
+    # Opposite, finite weights can overflow when subtracted for the target gap.
+    w = floatmax(Float64)
+    overflow = MIPVerify.Sequential([MIPVerify.Linear([-w w], zeros(2))], "overflowing gap")
+    @test BB.screen(overflow, [0.5], 1, [2]) === nothing
     # Float32 parameters widen exactly to the Float64 coefficients used by JuMP.
     reduced =
         MIPVerify.Sequential([MIPVerify.Linear(zeros(Float32, 1, 2), Float32[1, 0])], "float32")

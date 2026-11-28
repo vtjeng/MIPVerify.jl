@@ -6,6 +6,7 @@ using .BenchmarkHelpers:
     regression_ratio,
     percent,
     benchmark_objective,
+    benchmark_backward_screen,
     benchmark_schema_version,
     semantic_outcome_schema_version,
     semantic_partition_columns_present,
@@ -51,6 +52,15 @@ function main()
     objectives_match = baseline_objective == candidate_objective
     if !objectives_match
         println("Objective mismatch: baseline=$baseline_objective, candidate=$candidate_objective")
+    end
+
+    baseline_screen = benchmark_backward_screen(baseline)
+    candidate_screen = benchmark_backward_screen(candidate)
+    screens_match = baseline_screen == candidate_screen
+    if !screens_match
+        println(
+            "Backward screening mismatch: baseline=$baseline_screen, candidate=$candidate_screen",
+        )
     end
 
     baseline_benchmark_schema = benchmark_schema_version(baseline)
@@ -114,13 +124,13 @@ function main()
     failures = String[]
     objectives_match || push!(failures, "benchmark objective mismatch")
     schemas_match || push!(failures, "schema mismatch")
+    screens_match || push!(failures, "backward screening mismatch")
+    configuration_mismatches = join(failures, ", ")
     wall_delta <= max_regression || push!(failures, "wall-clock regression exceeds $threshold_text")
     total_delta <= max_regression ||
         push!(failures, "total-time regression exceeds $threshold_text")
-    if !schemas_match || !objectives_match
-        # Semantic outcomes are only comparable under identical counting rules and solve goals.
-        reason = !schemas_match ? "schema mismatch" : "benchmark objective mismatch"
-        println("Semantic comparison: SKIPPED ($reason)")
+    if !isempty(configuration_mismatches)
+        println("Semantic comparison: SKIPPED ($configuration_mismatches)")
     else
         semantic_ok = semantic_partition_matches(baseline, candidate)
         partition_complete =

@@ -169,6 +169,10 @@ const dateLabel = (day) => dateFormat.format(new Date(day + "T00:00:00Z"));
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const objective = (row) => row.adversarial_example_objective || "closest";
 const screenSetting = (row) => {
+  // Archived runs before schema 7 predate backward screening.
+  if (row.backward_screen == null || row.backward_screen === "") {
+    return Number(row.benchmark_schema_version || 1) < 7 ? "Disabled" : null;
+  }
   const setting = String(row.backward_screen);
   return setting === "true" ? "Enabled" : setting === "false" ? "Disabled" : null;
 };
