@@ -19,6 +19,9 @@ function screened_test_result(
     input,
     label;
     solve_if_predicted_in_targeted = true,
+    margin = 0,
+    tightening_algorithm = MIPVerify.target_lp,
+    invert_target_selection = true,
     backward_screen = true,
 )
     # Use the package suite’s platform-default HiGHS scheduler for every model.
@@ -30,11 +33,12 @@ function screened_test_result(
         label,
         HiGHS.Optimizer,
         Dict("output_flag" => false, "time_limit" => 120.0);
-        invert_target_selection = true,
+        invert_target_selection,
         pp = MIPVerify.LInfNormBoundedPerturbationFamily(0.1),
         norm_order = Inf,
         adversarial_example_objective = MIPVerify.feasibility,
-        tightening_algorithm = MIPVerify.target_lp,
+        tightening_algorithm,
+        margin,
         tightening_options = Dict("output_flag" => false, "time_limit" => 20.0),
         collect_stats = true,
         solve_if_predicted_in_targeted,
@@ -139,7 +143,7 @@ end
     center = [0.5]
     stages = compile_stages(network, size(center))
     hidden, _, _ = hidden_bounds(stages, center)
-    bounded = bounded_fallback_network(network, hidden)
+    bounded = bounded_fallback_network(network, hidden, MIPVerify.target_lp)
     # Check both ends and the center of the radius-0.1 box.
     for pixel in [0.4, 0.5, 0.6]
         @test bounded([pixel]) == network([pixel])
@@ -368,8 +372,14 @@ end
     )
     input = [1.0]
     pp = MIPVerify.LInfNormBoundedPerturbationFamily(0.1)
-    check =
-        MIPVerify.BackwardBounds.prepare_witness_check(net, input, 1, [2]; radius = pp.norm_bound)
+    check = MIPVerify.BackwardBounds.prepare_witness_check(
+        net,
+        input,
+        [1],
+        [2];
+        radius = pp.norm_bound,
+        margin = 0,
+    )
     @test MIPVerify.BackwardBounds.check_witness(check, input, input) == "exact_rational"
     @test net(input) == [increment/2, 0.0]
 
@@ -417,7 +427,7 @@ end
     input = [0.5]
     proposed = [prevfloat(0.5)]
     BB = MIPVerify.BackwardBounds
-    check = BB.prepare_witness_check(net, input, 1, [2]; radius = 0.125)
+    check = BB.prepare_witness_check(net, input, [1], [2]; radius = 0.125, margin = 0)
     @test BB.check_witness(check, input, proposed) == "invalid"
     repaired = BB.repair_witness(check, input, proposed)
     @test !isnothing(repaired)
@@ -455,4 +465,288 @@ end
     @test result[:BoundIntervalArithmeticCount] > 0
     @test result[:ReLUSplitCount] == 2 # Only the two first-layer crossings need binaries.
     @test !result[:WitnessVerified]
+end
+
+@testset "Screen the requested margin against every non-target before tightening" begin
+    # At x=0.5 class 1 wins. At x=0.6 class 2 ties class 3, enough for a
+    # zero-margin witness. Class 3 prevents class 2 from ever winning by 1/32.
+    net = MIPVerify.Sequential(
+        [MIPVerify.Linear(reshape([0.0, 1.0, 1.0], 1, 3), [0.55, 0.0, 0.0])],
+        "tied targets",
+    )
+    for algorithm in
+        (MIPVerify.interval_arithmetic, MIPVerify.lp, MIPVerify.mip, MIPVerify.target_lp)
+        for (margin, route) in ((0, :corner), (1//32, :backward_bound))
+            result = screened_test_result(
+                net,
+                [0.5],
+                [2];
+                invert_target_selection = false,
+                margin,
+                tightening_algorithm = algorithm,
+            )
+            @test result[:VerificationSource] == route
+            @test result[:WitnessVerified] == iszero(margin)
+            @test !haskey(result, :Model)
+        end
+    end
+
+    # Class 2 already leads, but its 1/8 lead cannot satisfy a requested 1/4.
+    # The original-input check fails and the screen can still rule it out.
+    leading = MIPVerify.Sequential([MIPVerify.Linear(zeros(1, 2), [0.0, 0.125])], "small lead")
+    result = screened_test_result(
+        leading,
+        [0.5],
+        [2];
+        invert_target_selection = false,
+        solve_if_predicted_in_targeted = false,
+        margin = 0.25,
+    )
+    @test result[:VerificationSource] == :backward_bound
+    @test !result[:WitnessVerified]
+
+    # The target beats each non-target separately at opposite endpoints,
+    # but never both on one input. A positive margin rules out the center tie.
+    cross = MIPVerify.Sequential(
+        [MIPVerify.Linear(reshape([1.0, 0.0, -1.0], 1, 3), [-0.5, 0.0, 0.5])],
+        "different corners",
+    )
+    result = screened_test_result(
+        cross,
+        [0.5],
+        [2];
+        invert_target_selection = false,
+        margin = 1/32,
+        tightening_algorithm = MIPVerify.lp,
+    )
+    @test haskey(result, :Model)
+    @test result[:SolveStatus] == MOI.INFEASIBLE
+    @test !result[:WitnessVerified]
+
+    # Equal non-target scores and binary-exact gap exercise inclusive equality
+    # and a margin one ulp beyond it in the independent witness checker.
+    tied = [AffineStage(sparse(reshape([1.0, 1.0, 1.0], 1, 3)), [0.0, 0.25, 0.0])]
+    for (margin, accepted) in ((0.25, true), (nextfloat(0.25), false))
+        # Fix the input at the midpoint so only the requested score margin varies.
+        proof = check_witness(tied, [0.5], [1, 3], [0.5], [0.5]; targets = [2], margin)
+        @test (proof != "invalid") == accepted
+    end
+end
+
+@testset "LP and MIP reuse backward ReLU bounds" begin
+    # The first two exact neuron inputs have known signs. The third still crosses zero.
+    # Its LP variable bounds [-1, 1] are weaker than the known range [-1/4, 1/2].
+    for algorithm in (MIPVerify.lp, MIPVerify.mip)
+        model = Model(HiGHS.Optimizer)
+        set_silent(model)
+        stats = MIPVerify.VerificationStats()
+        model.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(algorithm, stats)
+        pixels = @variable(model, -1 <= p[1:4] <= 1)
+        # At either integer value of gate the third input lies in [-1/4, 1/2].
+        # Relaxing gate to 1/2 permits both variable endpoints, -1 and 1.
+        gate = @variable(model, binary = true)
+        for slack in (gate, 1-gate)
+            @constraint(model, pixels[3] >= -0.25 - 2slack)
+            @constraint(model, pixels[3] <= 0.5 + 2slack)
+        end
+        @constraint(model, pixels[1] >= 0.125)
+        @constraint(model, pixels[1] <= 0.75)
+        @constraint(model, pixels[2] <= -0.125)
+        # The fourth backward range crosses zero. Only the model proves it is always off.
+        @constraint(model, pixels[4] <= -0.0625)
+        layer = MIPVerify.BackwardBounds.PreboundedReLU(
+            algorithm,
+            [0.125, -1.0, -0.25, -1.0],
+            [0.75, -0.125, 0.5, 0.5],
+        )
+        outputs = layer(pixels)
+        summary = MIPVerify.summarize_verification_stats(stats)
+        @test summary[:ReLUSplitCount] == summary[:ReLULinearInInputCount] == 1
+        @test summary[:ReLUZeroOutputCount] == 2
+        # The screen alone fixed two signs and avoided both bound solves for each.
+        @test summary[:BoundBackwardSignCount] == 4
+        @test summary[:BoundIntervalCutoffCount] == 0 # The model interval crosses zero.
+        # Each mode runs three LPs. Only the third input still needs two MIP solves.
+        @test summary[:BoundSolverCallCount] == (algorithm == MIPVerify.lp ? 3 : 5)
+        @test MIPVerify.upper_bound(outputs[3]) ≈ 0.5
+        @objective(model, Max, outputs[3])
+        optimize!(model)
+        @test termination_status(model) == MOI.OPTIMAL
+        @test objective_value(model) ≈ 0.5 # The ambiguous unit attains its screened upper bound.
+        @objective(model, Min, pixels[3])
+        optimize!(model)
+        @test objective_value(model) ≈ -0.25 # The ambiguous unit attains its screened lower bound.
+    end
+end
+
+
+@testset "Partial target pruning in the solver fallback" begin
+    # With t = x - 1/2, class 2 scores zero against non-targets t and -t.
+    # It can beat either one separately, but never both by 1/32 on the same input.
+    # Target 3 scores t - 1/64 and can be eliminated against class 1 immediately.
+    network = MIPVerify.Sequential(
+        [MIPVerify.Linear([1.0 0.0 1.0 -1.0], [-0.5, 0.0, -0.5 - 1/64, 0.5])],
+        "one excluded target, one open target",
+    )
+    result = MIPVerify.BackwardBounds.screen(network, [0.5], [1, 4], [2, 3]; margin = 1/32)
+    @test result.bounds[3] < 1/32 <= result.bounds[2]
+    for algorithm in
+        (MIPVerify.interval_arithmetic, MIPVerify.target_lp, MIPVerify.lp, MIPVerify.mip)
+        d = screened_test_result(
+            network,
+            [0.5],
+            [2, 3];
+            invert_target_selection = false,
+            margin = 1/32,
+            tightening_algorithm = algorithm,
+        )
+        @test d[:TargetIndexes] == [2, 3]
+        @test d[:SolveStatus] == MOI.INFEASIBLE
+        # With one surviving target an affine network needs no binary target selector or bound solves.
+        @test d[:NumBinaryVariables] == d[:BoundSolverCallCount] == 0
+
+        # Target 2 meets the margin exactly against class 1. Treating the excluded target
+        # (score 1/8) as a second reference would falsely make this model infeasible.
+        m = Model(HiGHS.Optimizer)
+        set_silent(m)
+        stats = MIPVerify.VerificationStats()
+        m.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(algorithm, stats)
+        x = @variable(m, 0 <= x <= 1)
+        scores = [x+0, x+1/4, x+1/8]
+        # An empty subset or a non-target cannot describe the survivors of pruning.
+        for invalid in (Int[], [1])
+            @test_throws ArgumentError MIPVerify.set_max_indexes(
+                m,
+                scores,
+                [2, 3];
+                remaining_targets = invalid,
+            )
+        end
+        MIPVerify.set_max_indexes(m, scores, [2, 3]; margin = 1/4, remaining_targets = [2])
+        # Target LP still checks the sole surviving gap in the original multi-target request.
+        @test MIPVerify.summarize_verification_stats(stats)[:BoundSolverCallCount] ==
+              (algorithm == MIPVerify.target_lp ? 1 : 0)
+        @objective(m, Min, x)
+        optimize!(m)
+        @test termination_status(m) == MOI.OPTIMAL
+    end
+end
+@testset "Near-integral MIP incumbents during screened tightening" begin
+    mock = MOI.Utilities.MockOptimizer(MOI.Utilities.Model{Float64}())
+    model = Model(() -> mock)
+    @variable(model, -1 <= x <= 1)
+    @variable(model, gate, Bin)
+    # Integral gate values force |x| <= 1/2. A relaxed gate of 1/2 permits |x| = 1.
+    for slack in (gate, 1-gate)
+        @constraint(model, x <= 0.5 + 2slack)
+        @constraint(model, x >= -0.5 - 2slack)
+    end
+    # The LP returns the box endpoints with no dual certificate. The two MIP solves
+    # accept a gate within 1e-6 of zero and feasible x values just past the exact bounds.
+    points = ([1.0, 0.5], [-1.0, 0.5], [0.500001, 1e-6], [-0.500001, 1e-6])
+    calls = Ref(0)
+    MOI.Utilities.set_mock_optimize!(
+        mock,
+        optimizer -> begin
+            point = points[calls[]+=1]
+            MOI.Utilities.mock_optimize!(optimizer, MOI.OPTIMAL, point)
+            MOI.set(optimizer, MOI.ObjectiveBound(), first(point))
+        end,
+    )
+    bounds = MIPVerify.progressive_relu_bounds(
+        [x],
+        [false],
+        MIPVerify.mip,
+        nothing,
+        false,
+        ([-0.5], [0.5]),
+    )
+    @test calls[] == length(points)
+    @test bounds == ([-0.5], [0.5])
+end
+
+@testset "Shared witness checks with a positive margin and two non-targets" begin
+    # Class 2 scores x and must beat both constants. Class 3 sets the boundary
+    # at 1/16 + 1e-9. Class 1 alone would let the zero input pass.
+    bias = 1e-9
+    margin = 1/16
+    net =
+        MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, bias])], "two references")
+    check = MIPVerify.BackwardBounds.prepare_witness_check(
+        net,
+        [0.0],
+        [1, 3],
+        [2];
+        radius = 0.1,
+        margin,
+    )
+    @test MIPVerify.BackwardBounds.check_witness(check, [0.0], [0.0]) == "invalid"
+    for backward_screen in (false, true)
+        r = screened_test_result(
+            net,
+            [0.0],
+            2;
+            margin,
+            backward_screen,
+            invert_target_selection = false,
+        )
+        @test r[:WitnessVerified]
+        x = only(r[:PerturbedInputValue])
+        @test Rational{BigInt}(x) >= Rational{BigInt}(bias) + Rational{BigInt}(margin)
+        @test x <= 0.1 # Public pixel budget.
+    end
+end
+
+@testset "Projected gradient repair from the solver point" begin
+    # The local steps together move less than 0.022. Starting at zero, only
+    # continued ascent can clear the required 1/16 lead over both non-targets.
+    net = MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, 0.0])], "linear target")
+    input = [0.0]
+    check = MIPVerify.BackwardBounds.prepare_witness_check(
+        net,
+        input,
+        [1, 3],
+        [2];
+        radius = 0.125,
+        margin = 1/16,
+    )
+    checked = repair_witness(check, input, input)
+    @test !isnothing(checked)
+    if !isnothing(checked)
+        @test 1/16 <= only(checked.witness) <= 0.125
+    end
+end
+
+@testset "Public LP and MIP fallback with screened ReLU bounds" begin
+    # With t = x - 1/2, A = ReLU(t) and B = ReLU(-t), A+B stays below 0.1.
+    # Separate intervals allow A+B up to 0.2. Only the backward bound proves
+    # the second-layer input 0.15-A-B positive and skips both bound requests.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear([1.0 -1.0], [-0.5, 0.5]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0 -1; 0 1 -1], [0.0, 0.0, 0.15]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0 -1; -1 0 1; 1 1 1], zeros(3)),
+        ],
+        "opposing non-targets",
+    )
+    # Relative to the shared neuron, the target scores zero and its rivals
+    # score t and -t. Neither pairwise bound excludes a lead of 1/32 on its
+    # own, but the target cannot beat both rivals on the same input.
+    for algorithm in (MIPVerify.lp, MIPVerify.mip)
+        result = screened_test_result(
+            net,
+            [0.5],
+            2;
+            invert_target_selection = false,
+            margin = 1/32,
+            tightening_algorithm = algorithm,
+        )
+        @test haskey(result, :Model)
+        @test result[:SolveStatus] == MOI.INFEASIBLE
+        @test !result[:WitnessVerified]
+        @test result[:BoundBackwardSignCount] == 2
+        @test result[:TighteningApproach] == "backward_bound+" * string(algorithm)
+    end
 end

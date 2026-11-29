@@ -40,6 +40,10 @@ using MIPVerify
     @test BB.screen(network, [0.5], 1, [2]; radius = Inf) === nothing
     # The radius must be nonnegative.
     @test BB.screen(network, [0.5], 1, [2]; radius = -0.1) === nothing
+    # Opposite, finite weights can overflow when subtracted for the target gap.
+    w = floatmax(Float64)
+    overflow = MIPVerify.Sequential([MIPVerify.Linear([-w w], zeros(2))], "overflowing gap")
+    @test BB.screen(overflow, [0.5], 1, [2]) === nothing
     # Float32 parameters widen exactly to the Float64 coefficients used by JuMP.
     reduced =
         MIPVerify.Sequential([MIPVerify.Linear(zeros(Float32, 1, 2), Float32[1, 0])], "float32")
@@ -71,7 +75,10 @@ using MIPVerify
         ],
         "custom tightening",
     )
-    @test BB.screen(custom_relu, [0.5], 1, [2]) === nothing
+    screened_custom = BB.screen(custom_relu, [0.5], 1, [2])
+    @test screened_custom !== nothing
+    @test BB.bounded_fallback_network(custom_relu, screened_custom.hidden, MIPVerify.target_lp).layers[2].tightening_algorithm ==
+          MIPVerify.lp
     # Built-in MNIST networks explicitly request interval arithmetic at the first ReLU.
     # This matches the first stage of the backward screen exactly.
     first_interval = MIPVerify.Sequential(
@@ -83,7 +90,7 @@ using MIPVerify
         "first-layer interval override",
     )
     @test BB.screen(first_interval, [0.5], 1, [2]) !== nothing
-    # A later interval override would bypass backward tightening at that layer.
+    # A later interval override reuses the known ranges without asking for solver tightening.
     later_interval = MIPVerify.Sequential(
         [
             MIPVerify.Linear(ones(1, 1), [-0.5]),
@@ -95,7 +102,13 @@ using MIPVerify
         ],
         "later-layer interval override",
     )
-    @test BB.screen(later_interval, [0.5], 1, [2]) === nothing
+    screened_later = BB.screen(later_interval, [0.5], 1, [2])
+    @test screened_later !== nothing
+    @test BB.bounded_fallback_network(
+        later_interval,
+        screened_later.hidden,
+        MIPVerify.target_lp,
+    ).layers[4].tightening_algorithm == MIPVerify.interval_arithmetic
     # Asymmetric shape, padding, stride and flatten order exercise convolution compilation.
     image = reshape(collect(1.0:12.0) ./ 12, 1, 3, 4, 1)
     for padding in (MIPVerify.SamePadding(), MIPVerify.ValidPadding(), (1, 0, 2, 0))
@@ -120,7 +133,7 @@ using MIPVerify
         "instrumented supplied bounds",
     )
     result = BB.screen(relu_net, [0.5], 1, [2])
-    bounded = BB.bounded_fallback_network(relu_net, result.hidden)
+    bounded = BB.bounded_fallback_network(relu_net, result.hidden, MIPVerify.target_lp)
     model = Model()
     stats = MIPVerify.VerificationStats()
     model.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(MIPVerify.target_lp, stats)

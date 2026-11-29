@@ -1,0 +1,5 @@
+network,method,observation,source,semantic_outcome,count
+WK17a,baseline,1,mip,certified_no_adversarial_example,8
+WK17a,baseline,2,mip,certified_no_adversarial_example,8
+WK17a,candidate,1,backward_bound,certified_no_adversarial_example,8
+WK17a,candidate,2,backward_bound,certified_no_adversarial_example,8

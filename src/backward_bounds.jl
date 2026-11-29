@@ -168,21 +168,17 @@ function backward_upper(stages, last, coeff, hidden, input_lo, input_hi)
     return upper_at_box(plane, intercept, input_lo, input_hi)
 end
 
-function margin_upper(
-    stages,
-    hidden,
-    input_lo,
-    input_hi,
-    true_label,
-    target_label,
-    corners = nothing,
-)
+function margin_plane(stages, hidden, reference, target)
     coeff = zeros(length(stages[end].bias))
-    coeff[target_label], coeff[true_label] = 1, -1
-    plane, intercept = backward_plane(stages, length(stages), coeff, hidden)
+    coeff[target], coeff[reference] = 1, -1
+    return backward_plane(stages, length(stages), coeff, hidden)
+end
+
+function margin_upper(stages, hidden, input_lo, input_hi, reference, target, corners = nothing)
+    plane, intercept = margin_plane(stages, hidden, reference, target)
     bound = upper_at_box(plane, intercept, input_lo, input_hi)
     if corners !== nothing && bound >= 0
-        corners[target_label] = plane .> 0
+        corners[target] = plane .> 0
     end
     return bound
 end
@@ -236,17 +232,23 @@ margin_bounds(stages, x, y) = margin_bounds(stages, y, hidden_bounds(stages, x).
 # The bounds apply only to the input box that produced them. Build a new
 # network per image so a later solve cannot reuse another image's bounds.
 struct PreboundedReLU <: MIPVerify.Layer
+    tightening_algorithm::MIPVerify.TighteningAlgorithm
     lower::Vector{Float64}
     upper::Vector{Float64}
 end
 
 (p::PreboundedReLU)(x::Array{<:Real}) = MIPVerify.relu(x)
 function (p::PreboundedReLU)(x::Array{<:MIPVerify.JuMPLinearType})
+    lower = reshape(p.lower, size(x))
+    upper = reshape(p.upper, size(x))
     stats = MIPVerify.get_verification_stats(x)
+    if p.tightening_algorithm in (MIPVerify.lp, MIPVerify.mip)
+        return MIPVerify.formulate_relu(x, p.tightening_algorithm, stats, (lower, upper))
+    end
     layer = MIPVerify.begin_relu_layer!(stats, size(x), MIPVerify.interval_arithmetic)
     layer !== nothing && (layer.tightening_algorithm = "backward")
     bounds_start = time_ns()
-    bounds = map(x, reshape(p.lower, size(x)), reshape(p.upper, size(x))) do expr, l, u
+    bounds = map(x, lower, upper) do expr, l, u
         # JuMP may have combined shared terms or reduced the input to a constant.
         if !isnothing(stats)
             for direction in (MIPVerify.lower_bound_type, MIPVerify.upper_bound_type)
@@ -284,12 +286,13 @@ function (p::PreboundedReLU)(x::Array{<:MIPVerify.JuMPLinearType})
     return output
 end
 
-function bounded_fallback_network(nn, hidden)
+function bounded_fallback_network(nn, hidden, algorithm)
     layers = copy(nn.layers)
     relus = findall(layer -> layer isa MIPVerify.ReLU, layers)
     length(relus) == length(hidden) || error("A bound pair is required for every ReLU layer")
     for (i, bounds) in zip(relus, hidden)
-        layers[i] = PreboundedReLU(bounds...)
+        tightening = something(layers[i].tightening_algorithm, algorithm)
+        layers[i] = PreboundedReLU(tightening, bounds...)
     end
     return MIPVerify.Sequential(layers, nn.UUID)
 end
@@ -303,8 +306,17 @@ function forward(stages, x)
     return act
 end
 
+reference_labels(y::Integer) = (y,)
+reference_labels(labels) = labels
+
+# A rounded subtraction can cross the requested threshold by one ulp. For zero
+# margin, comparing the endpoints directly also preserves provable exact ties.
+gap_at_least(lower, upper, margin) =
+    iszero(margin) ? lower >= upper : prevfloat(lower - upper) >= margin
+gap_below(upper, lower, margin) = iszero(margin) ? upper < lower : nextfloat(upper - lower) < margin
+
 # Verify the positive margin over a singleton box with outward rounding.
-function confirms_witness(stages, z, y, j)
+function confirms_witness(stages, z, y, j; margin = 0)
     lo = hi = z
     for (k, stage) in enumerate(stages)
         lo, hi = interval_stage(stage, lo, hi)
@@ -312,7 +324,8 @@ function confirms_witness(stages, z, y, j)
             lo, hi = max.(lo, 0), max.(hi, 0)
         end
     end
-    return lo[j] > hi[y]
+    reference = maximum(i -> hi[i], reference_labels(y))
+    return iszero(margin) ? lo[j] > reference : gap_at_least(lo[j], reference, margin)
 end
 
 # Round witness endpoints inward with respect to the stored pixels and Float64 budget.
@@ -372,6 +385,7 @@ function check_witness(
     upper;
     exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(stages[end].bias), y),
+    margin = 0,
 )
     length(z) == length(lower) || return "invalid"
     all(isfinite, z) && all(lower .<= z .<= upper) || return "invalid"
@@ -382,10 +396,14 @@ function check_witness(
             lo, hi = max.(lo, 0), max.(hi, 0)
         end
     end
-    any(lo[j] >= hi[y] for j in targets) && return "outward_interval"
-    all(hi[j] < lo[y] for j in targets) && return "invalid"
+    refs = reference_labels(y)
+    reference_upper = maximum(i -> hi[i], refs)
+    any(gap_at_least(lo[j], reference_upper, margin) for j in targets) && return "outward_interval"
+    reference_lower = maximum(i -> lo[i], refs)
+    all(gap_below(hi[j], reference_lower, margin) for j in targets) && return "invalid"
     scores = exact_scores(stages, z, exact_stages)
-    return any(scores[j] >= scores[y] for j in targets) ? "exact_rational" : "invalid"
+    threshold = maximum(i -> scores[i], refs) + Rational{BigInt}(margin)
+    return any(scores[j] >= threshold for j in targets) ? "exact_rational" : "invalid"
 end
 
 # A solver point can miss the exact box or output constraint by its feasibility
@@ -399,45 +417,49 @@ function repair_witness(
     radius::Float64 = 0.1,
     exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(stages[end].bias), y),
+    margin = 0,
 )
     proposed === nothing && return nothing
     length(proposed) == length(x) && all(isfinite, proposed) || return nothing
     lower, upper = witness_box(x; radius)
     z = clamp.(vec(proposed), lower, upper)
-    proof = check_witness(stages, z, y, lower, upper; targets, exact_stages)
+    proof = check_witness(stages, z, y, lower, upper; targets, margin, exact_stages)
     proof != "invalid" && return (witness = reshape(z, size(x)), proof = proof)
     for step in (1e-9, 1e-7, 1e-5, 1e-3, 0.02)
         act = forward(stages, z)
         target = targets[argmax(act[end][targets])]
         gradient = zeros(length(act[end]))
-        gradient[target], gradient[y] = 1, -1
+        reference = argmax(i -> act[end][i], reference_labels(y))
+        gradient[target], gradient[reference] = 1, -1
         for k in reverse(eachindex(stages))
             gradient = stages[k].weights * gradient
             k > 1 && (gradient[act[k] .<= 0] .= 0)
         end
         trial = clamp.(z + step * sign.(gradient), lower, upper)
-        proof = check_witness(stages, trial, y, lower, upper; targets, exact_stages)
+        proof = check_witness(stages, trial, y, lower, upper; targets, margin, exact_stages)
         proof != "invalid" && return (witness = reshape(trial, size(x)), proof = proof)
-        current = act[end][target] - act[end][y]
+        current = act[end][target] - act[end][reference]
         scores = last(forward(stages, trial))
-        if maximum(scores[targets]) - scores[y] > current
+        if maximum(scores[targets]) - maximum(i -> scores[i], reference_labels(y)) > current
             z = trial
         end
     end
     return nothing
 end
 
-function find_box_witness(stages, x, y, targets, lo, hi; rng = MersenneTwister(1))
+function find_box_witness(stages, x, y, targets, lo, hi; margin = 0, rng = MersenneTwister(1))
     for j in targets
         for start in 1:4
             z = start == 1 ? copy(vec(x)) : lo + (hi-lo) .* rand(rng, length(lo))
             for _ in 1:32
                 act = forward(stages, z)
-                if act[end][j] > act[end][y] && confirms_witness(stages, z, y, j)
+                reference = argmax(i -> act[end][i], reference_labels(y))
+                if act[end][j] - act[end][reference] >= margin &&
+                   confirms_witness(stages, z, y, j; margin)
                     return reshape(z, size(x))
                 end
                 g = zeros(length(act[end]))
-                g[j], g[y] = 1, -1
+                g[j], g[reference] = 1, -1
                 for k in reverse(eachindex(stages))
                     g = stages[k].weights * g
                     if k > 1
@@ -463,12 +485,13 @@ function search_checked_witness(
     radius::Float64 = 0.1,
     exact_stages = exact_stage_cache(),
     targets = setdiff(eachindex(bounds), y),
+    margin = 0,
 )
     lower, upper = witness_box(x; radius)
-    open_targets = filter(j -> bounds[j] >= 0, sort(targets; by = j -> bounds[j], rev = true))
-    for target in open_targets
+    for target in sortperm(bounds; rev = true)
+        bounds[target] < margin && break
         point = ifelse.(corners[target], upper, lower)
-        proof = check_witness(stages, point, y, lower, upper; targets, exact_stages)
+        proof = check_witness(stages, point, y, lower, upper; targets, margin, exact_stages)
         if proof != "invalid"
             return (
                 witness = reshape(point, size(x)),
@@ -478,8 +501,9 @@ function search_checked_witness(
             )
         end
     end
-    proposed = find_box_witness(stages, x, y, open_targets, lower, upper)
-    checked = repair_witness(stages, x, proposed, y; radius, targets, exact_stages)
+    open_targets = filter(j -> bounds[j] >= margin, sortperm(bounds; rev = true))
+    proposed = find_box_witness(stages, x, y, open_targets, lower, upper; margin)
+    checked = repair_witness(stages, x, proposed, y; radius, targets, margin, exact_stages)
     checked === nothing && return nothing
     return (; checked..., source = "ascent", repaired = vec(checked.witness) != vec(proposed))
 end
@@ -487,7 +511,8 @@ end
 
 # Preparing a point check only compiles the layers. It does not bound any neuron
 # over the perturbation box or search for candidates.
-function prepare_witness_check(nn, input, true_label, targets; radius)
+function prepare_witness_check(nn, input, non_targets, targets; radius, margin)
+    margin isa Union{Integer,AbstractFloat,Rational} && isfinite(margin) || return nothing
     nn isa MIPVerify.Sequential && input isa Array{Float64} && radius isa Float64 || return nothing
     isfinite(radius) && radius >= 0 && all(v -> isfinite(v) && 0 <= v <= 1, input) || return nothing
     stages = try
@@ -497,18 +522,27 @@ function prepare_witness_check(nn, input, true_label, targets; radius)
         return nothing
     end
     count = length(stages[end].bias)
-    true_label isa Integer && 1 <= true_label <= count || return nothing
+    refs = reference_labels(non_targets)
+    isempty(refs) && return nothing
+    all(i -> i isa Integer && 1 <= i <= count, refs) || return nothing
     selected = collect(targets)
-    all(j -> j isa Integer && 1 <= j <= count && j != true_label, selected) || return nothing
+    all(j -> j isa Integer && 1 <= j <= count && j ∉ refs, selected) || return nothing
     selected = unique(Int.(selected))
     isempty(selected) && return nothing
-    return (; stages, true_label, targets = selected, exact_stages = exact_stage_cache(), radius)
+    return (;
+        stages,
+        non_targets = refs,
+        targets = selected,
+        exact_stages = exact_stage_cache(),
+        radius,
+        margin,
+    )
 end
 
 """
-    screen(nn, input, true_label, targets; radius=0.1)
+    screen(nn, input, non_targets, targets; radius=0.1, margin=0)
 
-Compute affine upper bounds for the requested target scores minus `true_label`.
+Bound each requested target score minus the highest non-target score.
 Return `nothing` when the network or numeric representation is unsupported. Supported
 networks alternate finite Float32/Float64 Conv2d/Linear and ReLU layers, optionally flattening
 once before an affine layer. Pixels must be Float64 values in [0, 1].
@@ -516,31 +550,33 @@ once before an affine layer. Pixels must be Float64 values in [0, 1].
 The result retains the hidden bounds and corner choices for witness search or a later
 solver model. Only requested targets appear in `bounds`; other entries are `-Inf`.
 """
-function screen(nn, input, true_label, targets; radius = 0.1)
-    check = prepare_witness_check(nn, input, true_label, targets; radius)
-    return isnothing(check) ? nothing : screen(nn, check, input)
+function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
+    check = prepare_witness_check(nn, input, non_targets, targets; radius, margin)
+    return isnothing(check) ? nothing : screen(check, input)
 end
 
-function screen(nn, check::NamedTuple, input)
-    # Only the bound calculation can override a requested tightening algorithm.
-    # Compiling the same layers to check a single point never tightens them.
-    relus = Iterators.filter(layer -> layer isa MIPVerify.ReLU, nn.layers)
-    for (i, layer) in enumerate(relus)
-        method = layer.tightening_algorithm
-        if !isnothing(method) && !(i == 1 && method == MIPVerify.interval_arithmetic)
-            return nothing
-        end
-    end
-    (; stages, true_label, targets, radius) = check
+function screen(check::NamedTuple, input)
+    (; stages, non_targets, targets, radius, margin) = check
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, length(stages[end].bias))
     for target in targets
-        bounds[target] =
-            margin_upper(stages, hidden, input_lower, input_upper, true_label, target, corners)
+        # One impossible comparison excludes the target. Otherwise keep the
+        # maximizing corner of its tightest pairwise upper bound.
+        upper = Inf
+        for reference in non_targets
+            plane, intercept = margin_plane(stages, hidden, reference, target)
+            bound = upper_at_box(plane, intercept, input_lower, input_upper)
+            isfinite(bound) || return nothing
+            if bound < upper
+                upper = bound
+                upper < margin && break
+                corners[target] = plane .> 0
+            end
+        end
+        bounds[target] = upper
     end
-    all(j -> isfinite(bounds[j]), targets) || return nothing
     return (; check..., hidden, input_lower, input_upper, bounds, corners)
 end
 
@@ -549,23 +585,25 @@ function check_witness(check::NamedTuple, input, point)
     return check_witness(
         check.stages,
         vec(point),
-        check.true_label,
+        check.non_targets,
         lower,
         upper;
         check.targets,
         check.exact_stages,
+        check.margin,
     )
 end
 
 search_checked_witness(result::NamedTuple, input) = search_checked_witness(
     result.stages,
     input,
-    result.true_label,
+    result.non_targets,
     result.bounds,
     result.corners;
     radius = result.radius,
     targets = result.targets,
     exact_stages = result.exact_stages,
+    margin = result.margin,
 )
 
 function repair_witness(result::NamedTuple, input, proposed)
@@ -573,26 +611,28 @@ function repair_witness(result::NamedTuple, input, proposed)
         result.stages,
         input,
         proposed,
-        result.true_label;
+        result.non_targets;
         radius = result.radius,
         targets = result.targets,
         exact_stages = result.exact_stages,
+        margin = result.margin,
     )
     !isnothing(checked) && return checked
     isnothing(proposed) && return nothing
     length(proposed) == length(input) && all(isfinite, proposed) || return nothing
 
-    # Local repair can stall at a ReLU kink where its gradient vanishes.
+    # At a corner or a change of the highest non-target, a short local repair can stall.
     # Use a separate random stream so repair explores new starts after a failed pre-solver search.
     lo, hi = witness_box(input; radius = result.radius)
     start = reshape(clamp.(vec(proposed), lo, hi), size(input))
     candidate = find_box_witness(
         result.stages,
         start,
-        result.true_label,
+        result.non_targets,
         result.targets,
         lo,
         hi;
+        result.margin,
         rng = MersenneTwister(2),
     )
     isnothing(candidate) && return nothing

@@ -159,6 +159,10 @@ work can inspect the evidence without merging the experimental code.
   solver at a pixel budget of ±0.10. Solver referrals rose from 34 to 42 on 2,000 WK17a images and
   from 49 to 55 on 100 RSL18a images. The WK17a timing difference was within repeat variation.
   RSL18a took 0.42% longer. Both rules gave the same final outcome on every image.
+- [Checking the highest-scoring non-target first](./benchmarks/reports/2026-11-28-screen-before-tightening/reference-order/README.md).
+  Across 32 targeted WK17a images, ordering non-targets by their original scores reduced pairwise
+  comparisons from 86 to 40. End-to-end timing differences on both WK17a and RSL18a were within
+  repeat variation, so the verifier keeps label order.
 
 ## Contributing
 
