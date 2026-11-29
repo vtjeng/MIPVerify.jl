@@ -100,13 +100,13 @@ function interval_stage(stage, lo, hi)
 end
 
 # Base.mightalias is internal to Julia. It detects overlapping views that an
-# identity check would miss before a coefficient vector is cleared or overwritten.
+# identity check would miss. It can also reject disjoint index-vector views of one parent.
 function require_disjoint_coefficients(a, b)
     Base.mightalias(a, b) && throw(ArgumentError("coefficient vectors must not share storage"))
     return nothing
 end
 
-function backward_affine!(prev, stage, coeff, intercept)
+function backward_affine!(prev::AbstractVector{Float64}, stage, coeff, intercept)
     W = stage.weights
     axes(prev) == (axes(W, 1),) ||
         throw(DimensionMismatch("expected one coefficient per stage input"))
@@ -163,9 +163,10 @@ Construct an affine upper bound on a linear objective on the outputs of affine s
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
-Optional scratch vectors must have one entry per input of their respective stages
+Optional Float64 scratch vectors must have one entry per input of their respective stages
 and be disjoint from the objective. Consecutive stages need disjoint scratch vectors
-because each reads the preceding step’s result. With scratch storage, the returned
+because each reads the preceding step’s result. The alias check can conservatively reject
+disjoint views that use index vectors into the same array. With scratch storage, the returned
 plane is `buffers[1]`; copy it before reusing those buffers if it must be retained.
 """
 function backward_plane(stages, last, coeff, hidden, buffers = nothing)

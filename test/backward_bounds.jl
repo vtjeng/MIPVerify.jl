@@ -173,7 +173,10 @@ end
     scratch = fill(5.0, 2)
     # A zero intercept leaves only the weighted objective in this identity calculation.
     plane, _ = BB.backward_affine!(scratch, stage, objective, 0.0)
+    @test plane === scratch
     @test plane ≈ objective
+    # Float32 storage could round an outward-rounded coefficient back down.
+    @test_throws MethodError BB.backward_affine!(zeros(Float32, 2), stage, objective, 0.0)
     # A single coefficient cannot cover the two inputs or the two outputs.
     @test_throws DimensionMismatch BB.backward_affine!(zeros(1), stage, objective, 0.0)
     @test_throws DimensionMismatch BB.backward_affine!(scratch, stage, zeros(1), 0.0)
@@ -191,6 +194,9 @@ end
     # stage consumes it. Positive hidden bounds keep the intervening ReLU active.
     stages = [stage, stage]
     hidden = [(ones(2), fill(2.0, 2))]
+    buffers = [similar(scratch), similar(scratch)]
+    plane, _ = BB.backward_plane(stages, 2, objective, hidden, buffers)
+    @test plane === buffers[1]
     initial_objective, initial_scratch = copy(objective), copy(scratch)
     @test_throws ArgumentError BB.backward_plane(stages, 2, objective, hidden, [objective, scratch])
     @test objective == initial_objective
