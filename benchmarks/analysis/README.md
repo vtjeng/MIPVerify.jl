@@ -2,7 +2,9 @@
 
 `analyze_pair.py` turns two `benchmark_wk17a_first100.jl` runs (a baseline and a candidate) into the
 **distribution of per-sample improvements** — not just aggregate totals. It joins the two runs on
-`sample_index` and emits a stats table plus plots.
+`sample_index` and emits a stats table plus plots. Solver timing and bound-call distributions
+compare images that built models in both runs. A separate end-to-end series covers images settled by
+backward bounds, a corner, or projected gradient search in both runs.
 
 The point: an aggregate like "−30% wall clock" hides the spread. The per-sample view shows whether
 the change helps every sample or a few, whether the expensive samples benefit, and whether solve

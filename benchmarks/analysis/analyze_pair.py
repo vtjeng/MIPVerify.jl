@@ -47,7 +47,13 @@ TIGHTENING_LABELS = {
 # orange = main solve, green = total, purple = solver calls). The baseline is a neutral grey, and
 # direction of change is read from geometry -- the ratio = 1 line and the y = x diagonal -- not hue.
 # Colors are the Okabe-Ito colorblind-safe palette.
-SERIES_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"]  # blue, orange, green, purple
+SERIES_COLORS = [
+    "#0072B2",
+    "#E69F00",
+    "#009E73",
+    "#CC79A7",
+    "#795548",
+]  # blue, orange, green, purple, brown
 COLOR_BASELINE = "#8c8c8c"  # neutral grey for the "before" side
 COLOR_REFERENCE = "#555555"  # reference lines (ratio = 1, y = x)
 # Preferred fonts, first available wins; DejaVu Sans always ships with matplotlib.
@@ -107,6 +113,12 @@ SERIES: list[Series] = [
         "calls",
         lambda d: _pair(d, "bound_solver_call_count"),
     ),
+    Series(
+        "screened_total",
+        "End-to-end time on images settled by both screens",
+        "s",
+        lambda d: _pair(d, "total_time_seconds"),
+    ),
 ]
 
 # One fixed color per phase/series, reused across all three plots.
@@ -165,19 +177,25 @@ def benchmark_objective(frame: pd.DataFrame, side: str, schema_version: int) -> 
     return objectives.pop()
 
 
-def joined_frame(baseline: pd.DataFrame, candidate: pd.DataFrame) -> pd.DataFrame:
-    """Inner-join on sample_index, dropping inputs skipped on either side."""
+def joined_frame(
+    baseline: pd.DataFrame, candidate: pd.DataFrame, *, screened=False
+) -> pd.DataFrame:
+    """Pair images that took the requested route in both runs."""
     for frame, side in ((baseline, "baseline"), (candidate, "candidate")):
         if "sample_index" not in frame.columns:
             raise ValueError(f"{side} per-sample CSV lacks a sample_index column")
 
-    def model_rows(frame):
+    def eligible_rows(frame):
+        if screened:
+            if "verification_source" not in frame:
+                return frame.iloc[:0]
+            return frame[frame["verification_source"].isin(["backward_bound", "corner", "pgd"])]
         if "verification_source" in frame:
             return frame[frame["verification_source"] == "mip"]
         return frame[~frame["solve_status"].isin([SKIPPED_STATUS, "NO_SOLVER"])]
 
-    return model_rows(baseline).merge(
-        model_rows(candidate), on="sample_index", suffixes=("_base", "_cand")
+    return eligible_rows(baseline).merge(
+        eligible_rows(candidate), on="sample_index", suffixes=("_base", "_cand")
     )
 
 
@@ -648,10 +666,11 @@ def main() -> None:
     baseline_label = f"{args.baseline_label} [{baseline_objective}]"
     candidate_label = f"{args.candidate_label} [{candidate_objective}]"
     merged = joined_frame(baseline_df, candidate_df)
+    screened = joined_frame(baseline_df, candidate_df, screened=True)
 
     frames, rows, skipped = {}, [], []
     for series in SERIES:
-        frame = build_series_frame(merged, series)
+        frame = build_series_frame(screened if series.key == "screened_total" else merged, series)
         if frame is None:
             skipped.append(series.label)
             continue
@@ -677,7 +696,7 @@ def main() -> None:
         tightening_algorithm,
     )
     if merged.empty:
-        md = "No image built a solver model in both runs.\n"
+        md = "No image built a solver model in both runs.\n" + (md if frames else "")
     status_md = status_markdown(baseline_df, candidate_df, baseline_label, candidate_label)
     full_md = md + "\n" + status_md
     (args.out / "improvement_stats.md").write_text(full_md)

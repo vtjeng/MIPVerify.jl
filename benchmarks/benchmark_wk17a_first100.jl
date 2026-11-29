@@ -485,6 +485,7 @@ function main()
 
     total_times = per_sample.total_time_seconds
     solve_times = per_sample.solve_time_seconds
+    model_solve_times = solve_times[per_sample.verification_source .== "mip"]
     statuses = per_sample.solve_status
     semantic_outcomes = per_sample.semantic_outcome
     objective_values = per_sample.objective_value
@@ -516,8 +517,12 @@ function main()
         sum_main_solve_wall_time_seconds = [
             sum_nonmissing_times(per_sample.main_solve_wall_time_seconds),
         ],
-        median_solve_time_seconds = [median(solve_times)],
-        p90_solve_time_seconds = [quantile(solve_times, 0.9)],
+        median_solve_time_seconds = [
+            isempty(model_solve_times) ? missing : median(model_solve_times),
+        ],
+        p90_solve_time_seconds = [
+            isempty(model_solve_times) ? missing : quantile(model_solve_times, 0.9),
+        ],
         num_samples = [length(sample_indices)],
         num_rows_in_summary = [nrow(per_sample)],
         num_optimal_status = [get(status_counts, "OPTIMAL", 0)],
