@@ -99,8 +99,14 @@ function witness_satisfies_target(
     return witness_margin, verified
 end
 
-const WITNESS_VALUE_KEYS =
-    (:PerturbedInputValue, :WitnessOutput, :WitnessMargin, :WitnessDistance, :WitnessBlurKernel)
+const WITNESS_VALUE_KEYS = (
+    :PerturbationValue,
+    :PerturbedInputValue,
+    :WitnessOutput,
+    :WitnessMargin,
+    :WitnessDistance,
+    :WitnessBlurKernel,
+)
 
 """
     clear_witness_values!(result)
@@ -269,7 +275,9 @@ then `d[:PerturbedInputValue]` belongs to `pp` around `input`, and
 for supported fixed-budget feasibility checks, every witness must also lie
 inside the exact Float64 pixel budget and satisfy the score inequality on the actual network. The verifier
 uses outward-rounded score intervals and evaluates ambiguous comparisons with exact rational
-arithmetic. A solver candidate that still fails after repair has `:WitnessVerified=false`, even
+arithmetic. If exact arithmetic confirms a corner but the network’s numeric forward pass misses
+the required margin beyond tolerance, the verifier continues to the solver. A solver candidate
+that still fails after repair has `:WitnessVerified=false`, even
 when its reported margin falls within the numerical tolerance. A solver termination status alone
 does not establish a witness. Custom perturbation families fail this
 check unless they implement `verify_perturbation_witness`.
@@ -301,7 +309,7 @@ check unless they implement `verify_perturbation_witness`.
   - `mip` solves the full `mip` formulation.
 - `backward_screen`: Defaults to `true`. For fixed-budget `feasibility`, first try backward bounds
     and checked candidate inputs, with any `tightening_algorithm`. The screen supports sequential
-    Conv2d/Linear and ReLU networks, Float64 pixels, a finite Float64 L-infinity budget, and
+    Conv2d/Linear and ReLU networks, Float64 pixels in [0, 1], a finite Float64 L-infinity budget, and
     finite integer, rational or floating-point margins. It tests each target against the non-target
     classes. A checked witness meets the requested margin against every non-target on one input.
     When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,
@@ -309,7 +317,9 @@ check unless they implement `verify_perturbation_witness`.
     screen’s hidden bounds and compares the surviving targets against the original non-targets.
     Requested LP or MIP tightening refines the ranges that still cross
     zero. Per-layer overrides select the tightening method. Set `backward_screen=false` to skip
-    the pre-solver bounds and search. Both settings check and repair solver candidates against
+    the pre-solver bounds and search. Hidden-layer tightening can take two backward passes per neuron.
+    Solver time limits apply to optimizer calls. With `collect_stats=true`, `:ScreenTime` records
+    seconds spent on pre-solver screening. Both settings check and repair solver candidates against
     the same pixel budget and score margin. Other objectives and unsupported networks use the solver formulation.
 - `tightening_options`: Solver-specific options passed to optimizer when used to determine upper
     and lower bounds for input to nonlinear units. Note that these are only used if the
@@ -393,6 +403,7 @@ function find_adversarial_example(
         )
         # With screening off, compile the point checker only if there is a candidate.
         prepare_before_solve = skip_candidate || try_screen
+        screen_start = collect_stats && try_screen ? time_ns() : nothing
         check = prepare_before_solve ? prepare_check() : nothing
         skip_solve = false
         if skip_candidate
@@ -407,6 +418,10 @@ function find_adversarial_example(
         screen =
             !skip_solve && try_screen && !isnothing(check) ?
             screen_feasibility!(d, nn, input, pp, norm_order, check) : nothing
+        if collect_stats
+            d[:ScreenTime] =
+                skip_solve || isnothing(screen_start) ? 0.0 : elapsed_seconds(screen_start)
+        end
         if skip_solve
             d[:WitnessDistance] = zero(float(norm_order))
         elseif !haskey(d, :SolveStatus)
@@ -426,6 +441,9 @@ function find_adversarial_example(
                     collect_stats,
                 ),
             )
+            if !isnothing(screen)
+                d[:TighteningApproach] = "backward_bound+" * d[:TighteningApproach]
+            end
             m = d[:Model]
 
             if adversarial_example_objective == feasibility
@@ -495,10 +513,11 @@ function find_adversarial_example(
                     BackwardBounds.repair_witness(check, input, perturbed_input)
                 if !isnothing(checked)
                     perturbed_input = checked.witness
-                    d[:PerturbationValue] = perturbed_input - input
                 end
                 record_witness!(d, nn, input, perturbed_input, pp, margin)
-                if !isnothing(check) && isnothing(checked)
+                if !isnothing(checked)
+                    d[:PerturbationValue] = perturbed_input - input
+                elseif !isnothing(check)
                     # If the raw point is inside the checked box, repair tested its scores
                     # directly before trying other points. Otherwise its coordinates failed.
                     lo, hi = BackwardBounds.witness_box(input; radius = check.radius)
@@ -506,6 +525,19 @@ function find_adversarial_example(
                         d[:WitnessTargetVerified] = false
                     else
                         d[:WitnessPerturbationVerified] = false
+                        # These flags describe the returned raw point. Clipping can change its score.
+                        point = vec(perturbed_input)
+                        d[:WitnessTargetVerified] =
+                            BackwardBounds.check_witness(
+                                check.stages,
+                                point,
+                                check.non_targets,
+                                point,
+                                point;
+                                check.targets,
+                                check.margin,
+                                check.exact_stages,
+                            ) != "invalid"
                     end
                     d[:WitnessVerified] = false
                 end

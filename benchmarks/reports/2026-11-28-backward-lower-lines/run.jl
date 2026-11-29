@@ -1,5 +1,5 @@
 # Run from the measured checkout with --project=benchmarks.
-# Arguments are the output directory, zero-based lane, and lane count.
+# Arguments are the zero-based lane, lane count, and output directory.
 using CSV, HiGHS, LinearAlgebra, MIPVerify
 include(joinpath(@__DIR__, "..", "..", "BenchmarkHelpers.jl"))
 using .BenchmarkHelpers

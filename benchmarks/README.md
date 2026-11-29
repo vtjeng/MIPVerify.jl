@@ -119,8 +119,8 @@ outcome-counting rules. Semantic schema 4 requires both the numeric target check
 perturbation-family membership check before counting an adversarial example. Semantic schema 3 first
 required a verified target witness and recorded failed verification separately. Semantic schema 2
 added already-misclassified skipped inputs to the adversarial count. Comparison tooling rejects runs
-with different schema versions or objectives. Metrics without objective metadata predate feasibility
-benchmarking and use `closest`.
+with different schema versions, objectives, or effective backward-screen settings. Metrics without
+objective metadata predate feasibility benchmarking and use `closest`.
 
 ## Nightly Benchmark Workflow
 
@@ -141,7 +141,11 @@ copies the static dashboard from `docs/src/benchmarks/` when publishing the docu
 the page reads `daily.json` from the results branch. The nightly workflow rebuilds that file from
 the archived metrics and publishes it in the same commit as the new run. To backfill or verify it
 locally, run `python3 benchmarks/analysis/build_dashboard_data.py <results-checkout> <output.json>`.
-For dates with reruns, the latest archived run supplies the daily point. Drag the window in the
+Each per-sample row records pre-solver screening in `screen_time_seconds` and the resulting model’s
+tightening method in `tightening_approach`.
+
+For dates with reruns, the daily point uses the latest screened feasibility run if available,
+otherwise the latest archived run. All runs remain in the tracking table. Drag the window in the
 overview to browse earlier runs, or drag either edge to change the number of days shown. Copy the
 address bar to share that view. The URL records the interval in days (or `all`), the metric’s CSV
 column name, and both axis settings. By default, the link opens at the newest archived run. Moving

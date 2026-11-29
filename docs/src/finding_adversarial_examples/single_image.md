@@ -9,15 +9,18 @@ expected performance on the test set. This can be done using [`frac_correct`](@r
 ## Fixed-budget verification
 
 For a feasibility check, pass `adversarial_example_objective=MIPVerify.feasibility` and
-`pp=MIPVerify.LInfNormBoundedPerturbationFamily(radius)`. On supported sequential networks the
-verifier tries backward score-gap bounds before constructing a JuMP model. This screen runs with any
-solver tightening setting, including `tightening_algorithm=lp`. It propagates pixel intervals
-forward. At each hidden layer after the first, it bounds each neuron’s input from above and below by
-working back to the pixels. For an earlier ReLU whose input range crosses zero, the backward
-calculation uses the upper secant or an adaptive lower line (zero or the input itself), according to
-the coefficient’s sign. The verifier keeps the tighter endpoints and applies ReLU to each endpoint
-to get the output range for the next layer. It skips further work on a neuron once its upper bound
-proves its output is always zero.
+`pp=MIPVerify.LInfNormBoundedPerturbationFamily(radius)`. On supported sequential networks with
+Float64 pixels in [0, 1], the verifier tries backward score-gap bounds before constructing a JuMP
+model. This screen runs with any solver tightening setting, including `tightening_algorithm=lp`. It
+propagates pixel intervals forward. At each hidden layer after the first, it bounds each neuron’s
+input from above and below by working back to the pixels. For an earlier ReLU whose input range
+crosses zero, the backward calculation uses the upper secant or an adaptive lower line (zero or the
+input itself), according to the coefficient’s sign. The verifier keeps the tighter endpoints and
+applies ReLU to each endpoint to get the output range for the next layer. It skips further work on a
+neuron once its upper bound proves its output is always zero. On wide layers, computing both
+endpoints can take substantial time before model construction. The solver’s time limits apply to
+optimizer calls. With `collect_stats=true`, the result records the pre-solver screening time in
+seconds as `:ScreenTime`.
 
 A target must score at least `margin` above **every** non-target class on the same input. For
 `margin=0`, a tie suffices. An upper bound below the margin against any one non-target eliminates
@@ -36,8 +39,9 @@ LP relaxation first. For a multi-target request with one non-target, `target_lp`
 surviving score gaps. A time limit can leave the answer unresolved. Pass `backward_screen=false` to
 use the solver formulation directly. With either setting the verifier checks the exact pixel budget
 and the requested score margin on supported networks. If a candidate narrowly misses, it clips the
-coordinates to the budget and tries nearby points. The default objective, `closest`, still minimizes
-perturbation distance.
+coordinates to the budget and tries nearby points. If those steps fail, projected gradient search
+tries the clipped solver point and reproducible starting points inside the box. The default
+objective, `closest`, still minimizes perturbation distance.
 
 ## Index
 

@@ -13,6 +13,7 @@ struct AffineStage{T}
 end
 
 function affine_stage(p::MIPVerify.Conv2d, ids)
+    ndims(ids) == 4 || throw(DimensionMismatch("convolution requires a four-dimensional input"))
     n, h, w, channels = size(ids)
     fh, fw, inputs, outputs = size(p.filter)
     inputs == channels ||
@@ -57,6 +58,8 @@ function compile_stages(nn::MIPVerify.Sequential, shape)
             expect_relu && throw(ArgumentError("Flatten must precede an affine layer"))
             flattened && throw(ArgumentError("only one Flatten layer is supported"))
             flattened = true
+            sort(p.perm) == 1:ndims(ids) ||
+                throw(DimensionMismatch("flatten permutation must match input dimensions"))
             ids = p(collect(ids))
         elseif p isa MIPVerify.ReLU
             expect_relu || throw(ArgumentError("Expected affine layer before ReLU"))
@@ -247,6 +250,17 @@ function (p::PreboundedReLU)(x::Array{<:MIPVerify.JuMPLinearType})
     bounds_start = time_ns()
     bounds = map(x, lower, upper) do expr, l, u
         # JuMP may have combined shared terms or reduced the input to a constant.
+        if !isnothing(stats)
+            for direction in (MIPVerify.lower_bound_type, MIPVerify.upper_bound_type)
+                MIPVerify.record_interval_skip!(
+                    stats,
+                    MIPVerify.interval_arithmetic,
+                    MIPVerify.bound_name[direction],
+                    MIPVerify.is_constant(expr),
+                    false,
+                )
+            end
+        end
         interval = MIPVerify.IntervalArithmetic.interval(expr)
         MIPVerify.consistent_relu_bounds(
             expr,
@@ -505,7 +519,7 @@ function prepare_witness_check(nn, input, non_targets, targets; radius, margin)
     stages = try
         compile_stages(nn, size(input))
     catch error
-        error isa Union{ArgumentError,DimensionMismatch,BoundsError,AssertionError} || rethrow()
+        error isa Union{ArgumentError,DimensionMismatch} || rethrow()
         return nothing
     end
     count = length(stages[end].bias)
