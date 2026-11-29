@@ -1,0 +1,201 @@
+{
+  "network": "WK17a",
+  "mode": "default",
+  "images": 2000,
+  "repeats": 2,
+  "revisions": [
+    "6173e6c2266def4fb25177f715da673074caeacb",
+    "6173e6c2266def4fb25177f715da673074caeacb"
+  ],
+  "labels": [
+    "Screen off",
+    "Screen on"
+  ],
+  "elapsed_seconds_by_repeat": {
+    "baseline": [
+      2032.109619812,
+      4079.833740624
+    ],
+    "candidate": [
+      695.598151056,
+      1213.399510408
+    ]
+  },
+  "mean_total_seconds": [
+    3055.971680218,
+    954.4988307320001
+  ],
+  "reduction_pct": 68.7661100752115,
+  "noise_pp": 67.00730029886677,
+  "median_ratio": 0.2420179511817912,
+  "outcomes": [
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 76
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 1872
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 3
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 76
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 1872
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 3
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 28
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 28
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 2
+    }
+  ],
+  "largest_savings": [
+    63,
+    1467,
+    1615,
+    1275,
+    1379
+  ],
+  "largest_regressions": [
+    480,
+    690,
+    212,
+    544,
+    66
+  ]
+}

@@ -2030,20 +2030,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               </div>
               <div class="route-exit">
                 <strong>Solver outcomes in the end-to-end run</strong
-                ><span><b data-count="cert">30</b> robust</span
+                ><span><b data-count="cert">28</b> robust</span
                 ><span
                   ><b data-count="witness">4</b> checked adversarial
                   examples</span
                 ><span
-                  ><b data-count="open">0</b> unresolved at the time limit</span
+                  ><b data-count="open">2</b> unresolved at the time limit</span
                 >
               </div>
             </li>
           </ol>
           <section id="end-to-end-timing">
             <h4 class="panel-title">Time for the full verifier</h4>
-            <p data-timing-network="WK17a">With the backward screen, the two runs over 2,000 images took 554.7 and 547.1 seconds, compared with 1,690 and 1,684 seconds for Target LP alone. The mean reduction was 67.34%. Each screened run sent 34 images to the solver and resolved all 2,000. <a href="https://github.com/vtjeng/MIPVerify.jl/tree/e90fcbc4ead5bbf5456fb796be737de740772f71/benchmarks/reports/2026-11-28-public-default">Paired report and raw records</a>.</p>
-            <p data-timing-network="RSL18a" hidden>With the backward screen, the two runs over 100 images took 5,359 and 5,349 seconds, compared with 7,141 and 7,131 seconds for Target LP alone. The mean reduction was 24.98%. Each screened run sent 49 images to the solver and left 41 unresolved at the time limit. <a href="https://github.com/vtjeng/MIPVerify.jl/tree/e90fcbc4ead5bbf5456fb796be737de740772f71/benchmarks/reports/2026-11-28-public-default/rsl18a">Paired report and raw records</a>.</p>
+            <p data-timing-network="WK17a">Over 2,000 images, the two runs took 695.6 and 1,213 seconds with backward screening, compared with 2,032 and 4,080 seconds with screening disabled. Screening reduced the total by 65.77% in the first repeat and 70.26% in the second. Each screened run sent 34 images to the solver and left two unresolved. <a href="https://github.com/vtjeng/MIPVerify.jl/tree/master/benchmarks/reports/2026-11-29-public-default/default#wk17a">Paired report and raw records</a>.</p>
+            <p data-timing-network="RSL18a" hidden>Over 100 images, the two runs took 5,973 and 5,695 seconds with backward screening, compared with 7,847 and 7,473 seconds with screening disabled. The mean time reduction was 23.84%. Each screened run sent 49 images to the solver, with 45 unresolved in the first repeat and 42 in the second. <a href="https://github.com/vtjeng/MIPVerify.jl/tree/master/benchmarks/reports/2026-11-29-public-default/default#rsl18a">Paired report and raw records</a>.</p>
             <p class="caption">Times sum the full verification calls from the original prediction through each verdict or timeout, including search and solver work. Loading the model and data, setup and warm-up are excluded. Both methods skip a checked witness at the original input. The funnel shows the first repeat.</p>
             <details><summary>What did a second affine screen add?</summary>
               <p>In an earlier experiment, the standalone verifier checked corners before its original-input shortcut. We tested forward parallelograms and a second corner check. On WK17a they reduced solver referrals from 34 to 29. The full run took 6.0 seconds longer on one repeat and 2.3 seconds less on the other. On RSL18a, referrals stayed at 49 and the two runs saved 3.1 and 5.7 seconds out of more than 5,500. We kept the simpler verifier. <a href="https://github.com/vtjeng/MIPVerify.jl/blob/fae89161ee3aec9cfb630f2079de94d63d3400cc/benchmarks/reports/2026-11-27-full-verifier.md">Paired measurements and per-image results</a>.</p>
@@ -3468,8 +3468,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       (() => {
         // Disjoint outcomes from the first paired run through the public verifier.
         const counts = {
-          WK17a: {original:49, screen:1844, backCorners:68, pgdAfterCorners:5, cert:30, witness:4, open:0},
-          RSL18a: {original:2, screen:35, backCorners:12, pgdAfterCorners:2, cert:8, witness:0, open:41},
+          WK17a: {original:49, screen:1844, backCorners:68, pgdAfterCorners:5, cert:28, witness:4, open:2},
+          RSL18a: {original:2, screen:35, backCorners:12, pgdAfterCorners:2, cert:4, witness:0, open:45},
         };
         const choice = el("route-network");
         function showRoute() {
