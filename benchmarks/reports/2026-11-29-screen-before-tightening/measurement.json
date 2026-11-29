@@ -1,0 +1,17 @@
+{
+  "cores": [
+    2,
+    4,
+    6,
+    8
+  ],
+  "driver_sha256": "0dc4adb6ecc6ea1abbc583e6cd60be647c62575af919066d28fef9551dbd6f5e",
+  "env_sha256": "4cf508f10aeb35d2e16a5879ce2146c025107b146b269c4dfb3d77bb6f9cd0b0",
+  "hostname": "DESKTOP-N651ACM",
+  "order_sha256": "85f9538e8b11cc1e98113fdc0480ba81bf98c2b3959e1aee59f6785427fdeb96",
+  "revisions": {
+    "327": "6173e6c2266def4fb25177f715da673074caeacb",
+    "335": "0569cbb1891cb4e185c8c440e7ed9caed22a3a50",
+    "336": "f2f02c072abb24c49cee5514787657d52f2792c1"
+  }
+}

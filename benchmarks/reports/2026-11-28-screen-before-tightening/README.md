@@ -1,5 +1,8 @@
 # Backward screening before LP tightening on WK17a
 
+For the final paired run on the reviewed code, see the
+[November 29 report](../2026-11-29-screen-before-tightening/README.md).
+
 We tested the public fixed-budget feasibility call with one target and nine non-target classes on
 the first eight MNIST test images. The target was the digit following the true digit, wrapping 9
 to 0. Each pixel could change by ±0.1 within [0, 1]. The target needed a score lead of at least

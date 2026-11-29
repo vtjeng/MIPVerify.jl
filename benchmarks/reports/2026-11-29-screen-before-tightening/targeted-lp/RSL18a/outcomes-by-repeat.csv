@@ -1,0 +1,17 @@
+pass,sample_index,baseline_solve_status,baseline_verification_status,baseline_verification_source,baseline_semantic_outcome,baseline_witness_verified,baseline_built_model,candidate_solve_status,candidate_verification_status,candidate_verification_source,candidate_semantic_outcome,candidate_witness_verified,candidate_built_model
+1,1,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,2,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,3,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True
+1,4,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,5,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,6,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,7,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+1,8,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True
+2,1,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,2,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,3,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True
+2,4,INFEASIBLE,INFEASIBLE,mip,certified_no_adversarial_example,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,5,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,6,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,7,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,NO_SOLVER,INFEASIBLE,backward_bound,certified_no_adversarial_example,False,False
+2,8,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True,TIME_LIMIT,TIME_LIMIT,mip,time_limit_unresolved,False,True
