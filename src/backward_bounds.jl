@@ -101,8 +101,8 @@ end
 
 # Base.mightalias is internal to Julia. It detects overlapping views that an
 # identity check would miss. It can also reject disjoint index-vector views of one parent.
-function require_disjoint_coefficients(a, b)
-    Base.mightalias(a, b) && throw(ArgumentError("coefficient vectors must not share storage"))
+function require_disjoint_storage(a, b)
+    Base.mightalias(a, b) && throw(ArgumentError("scratch storage overlaps an input vector"))
     return nothing
 end
 
@@ -112,7 +112,7 @@ function backward_affine!(prev::AbstractVector{Float64}, stage, coeff, intercept
         throw(DimensionMismatch("expected one coefficient per stage input"))
     axes(coeff) == (axes(W, 2),) ||
         throw(DimensionMismatch("expected one coefficient per stage output"))
-    require_disjoint_coefficients(prev, coeff)
+    require_disjoint_storage(prev, coeff)
     fill!(prev, 0.0)
     for j in eachindex(coeff)
         a = coeff[j]
@@ -164,15 +164,21 @@ Construct an affine upper bound on a linear objective on the outputs of affine s
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
 Optional Float64 scratch vectors must have one entry per input of their respective stages
-and be disjoint from the objective. Consecutive stages need disjoint scratch vectors
+and be disjoint from the objective and all hidden bounds. Consecutive stages need disjoint scratch vectors
 because each reads the preceding step’s result. The alias check can conservatively reject
-disjoint views that use index vectors into the same array. With scratch storage, the returned
-plane is `buffers[1]`; copy it before reusing those buffers if it must be retained.
+disjoint views that use index vectors into the same array. For `last >= 1`, a call with scratch
+storage returns its plane in `buffers[1]`. Copy the plane to keep it across calls. For
+`last == 0`, the plane is the original objective vector and the intercept is zero.
 """
 function backward_plane(stages, last, coeff, hidden, buffers = nothing)
     if !isnothing(buffers)
         for k in 1:last
-            require_disjoint_coefficients(buffers[k], coeff)
+            buffer = buffers[k]
+            require_disjoint_storage(buffer, coeff)
+            for (lo, hi) in hidden
+                require_disjoint_storage(buffer, lo)
+                require_disjoint_storage(buffer, hi)
+            end
         end
     end
     intercept = 0.0

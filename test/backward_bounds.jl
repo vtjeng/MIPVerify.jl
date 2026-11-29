@@ -203,4 +203,20 @@ end
     @test_throws ArgumentError BB.backward_plane(stages, 2, objective, hidden, [objective, scratch])
     @test objective == initial_objective
     @test scratch == initial_scratch
+
+    # Either endpoint of a crossing ReLU must survive every scratch write,
+    # including writes by a stage other than the one that reads the bounds.
+    for endpoint in (1, 2), k in eachindex(buffers)
+        crossing = [(fill(-1.0, 2), ones(2))]
+        aliased = copy(buffers)
+        aliased[k] = only(crossing)[endpoint]
+        saved_bounds = deepcopy(crossing)
+        @test_throws ArgumentError BB.backward_plane(stages, 2, objective, crossing, aliased)
+        @test crossing == saved_bounds
+    end
+
+    # With no affine stage to traverse, the objective already describes the input.
+    plane, intercept = BB.backward_plane(stages, 0, objective, hidden, buffers)
+    @test plane === objective
+    @test iszero(intercept)
 end
