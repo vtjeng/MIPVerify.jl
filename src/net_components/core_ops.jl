@@ -450,7 +450,7 @@ function lp_relu_upperbound(
     interval_upper::Real,
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
-    has_screen_bounds::Bool = false,
+    has_screen_bounds::Bool,
 )::Real
     upper = bound_name[upper_bound_type]
     if record_screen_skip!(
@@ -498,7 +498,7 @@ function lp_relu_lowerbound(
     lp_upper::Real,
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
-    has_screen_bounds::Bool = false,
+    has_screen_bounds::Bool,
 )::Real
     lower = bound_name[lower_bound_type]
     if record_screen_skip!(
@@ -552,7 +552,7 @@ function lp_relu_bounds(
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
     show_progress_bar::Bool,
-    has_screen_bounds::Bool = false,
+    has_screen_bounds::Bool,
 ) where {T<:JuMPLinearType}
     function calculate_bounds()
         lp_upper = map_with_progress(

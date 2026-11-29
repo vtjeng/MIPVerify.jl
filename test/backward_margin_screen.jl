@@ -470,7 +470,7 @@ end
         @test summary[:ReLUZeroOutputCount] == 2
         # The screen alone fixed two signs and avoided both bound solves for each.
         @test summary[:BoundBackwardSignCount] == 4
-        @test summary[:BoundIntervalCutoffCount] == 0
+        @test summary[:BoundIntervalCutoffCount] == 0 # The model interval crosses zero.
         # Each mode runs three LPs. Only the third input still needs two MIP solves.
         @test summary[:BoundSolverCallCount] == (algorithm == MIPVerify.lp ? 3 : 5)
         @test MIPVerify.upper_bound(outputs[3]) ≈ 0.5
@@ -480,7 +480,7 @@ end
         @test objective_value(model) ≈ 0.5 # The ambiguous unit attains its screened upper bound.
         @objective(model, Min, pixels[3])
         optimize!(model)
-        @test objective_value(model) ≈ -0.25
+        @test objective_value(model) ≈ -0.25 # The ambiguous unit attains its screened lower bound.
     end
 end
 
@@ -590,5 +590,32 @@ end
         x = only(r[:PerturbedInputValue])
         @test Rational{BigInt}(x) >= Rational{BigInt}(bias) + Rational{BigInt}(margin)
         @test x <= 0.1 # Public pixel budget.
+    end
+end
+
+@testset "A solver-point repair can leave an inactive ReLU" begin
+    # Below 1/2 the target's gradient is zero. A restart above the kink can
+    # clear the required 1/32 lead over both constant non-target scores.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear(ones(1, 1), [-0.5]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, 0.0]),
+        ],
+        "inactive target",
+    )
+    input = [0.5]
+    check = MIPVerify.BackwardBounds.prepare_witness_check(
+        net,
+        input,
+        [1, 3],
+        [2];
+        radius = 0.125,
+        margin = 1/32,
+    )
+    checked = repair_witness(check, input, [0.49])
+    @test !isnothing(checked)
+    if !isnothing(checked)
+        @test 0.5 + 1/32 <= only(checked.witness) <= 0.625
     end
 end

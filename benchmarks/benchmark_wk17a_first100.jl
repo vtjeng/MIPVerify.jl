@@ -158,7 +158,7 @@ function collect_instrumentation_fields(d::Dict, stats::MIPVerify.VerificationSt
         bound_interval_arithmetic_count = Int(d[:BoundIntervalArithmeticCount]),
         bound_constant_expression_count = Int(d[:BoundConstantExpressionCount]),
         bound_interval_cutoff_count = Int(d[:BoundIntervalCutoffCount]),
-        bound_backward_sign_count = get(d, :BoundBackwardSignCount, missing),
+        bound_backward_sign_count = Int(d[:BoundBackwardSignCount]),
         bound_upper_skipped_count = Int(d[:BoundUpperSkippedCount]),
         bound_lower_skipped_count = Int(d[:BoundLowerSkippedCount]),
         bound_simplex_iterations = Int(d[:BoundSimplexIterations]),
@@ -326,6 +326,7 @@ function main()
         interval_arithmetic_count = Int[],
         constant_expression_count = Int[],
         interval_cutoff_count = Int[],
+        backward_sign_count = Int[],
         upper_skipped_count = Int[],
         lower_skipped_count = Int[],
         status_counts = String[],
@@ -429,6 +430,11 @@ function main()
                         interval_cutoff_count = get(
                             group.skip_counts,
                             MIPVerify.SKIP_INTERVAL_PROVES_CUTOFF,
+                            0,
+                        ),
+                        backward_sign_count = get(
+                            group.skip_counts,
+                            MIPVerify.SKIP_BACKWARD_PROVES_SIGN,
                             0,
                         ),
                         upper_skipped_count = get(

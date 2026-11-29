@@ -433,10 +433,9 @@ function repair_witness(
     return nothing
 end
 
-function find_box_witness(stages, x, y, bounds, lo, hi; margin = 0)
+function find_box_witness(stages, x, y, targets, lo, hi; margin = 0)
     rng = MersenneTwister(1)
-    for j in sortperm(bounds, rev = true)
-        bounds[j] < margin && continue
+    for j in targets
         for start in 1:4
             z = start == 1 ? copy(vec(x)) : lo + (hi-lo) .* rand(rng, length(lo))
             for _ in 1:32
@@ -446,7 +445,7 @@ function find_box_witness(stages, x, y, bounds, lo, hi; margin = 0)
                    confirms_witness(stages, z, y, j; margin)
                     return reshape(z, size(x))
                 end
-                g = zeros(length(bounds))
+                g = zeros(length(act[end]))
                 g[j], g[reference] = 1, -1
                 for k in reverse(eachindex(stages))
                     g = stages[k].weights * g
@@ -489,7 +488,8 @@ function search_checked_witness(
             )
         end
     end
-    proposed = find_box_witness(stages, x, y, bounds, lower, upper; margin)
+    open_targets = filter(j -> bounds[j] >= margin, sortperm(bounds; rev = true))
+    proposed = find_box_witness(stages, x, y, open_targets, lower, upper; margin)
     checked = repair_witness(stages, x, proposed, y; radius, targets, margin, exact_stages)
     checked === nothing && return nothing
     return (; checked..., source = "ascent", repaired = vec(checked.witness) != vec(proposed))
@@ -593,15 +593,37 @@ search_checked_witness(result::NamedTuple, input) = search_checked_witness(
     margin = result.margin,
 )
 
-repair_witness(result::NamedTuple, input, proposed) = repair_witness(
-    result.stages,
-    input,
-    proposed,
-    result.non_targets;
-    radius = result.radius,
-    targets = result.targets,
-    exact_stages = result.exact_stages,
-    margin = result.margin,
-)
+function repair_witness(result::NamedTuple, input, proposed)
+    checked = repair_witness(
+        result.stages,
+        input,
+        proposed,
+        result.non_targets;
+        radius = result.radius,
+        targets = result.targets,
+        exact_stages = result.exact_stages,
+        margin = result.margin,
+    )
+    !isnothing(checked) && return checked
+    isnothing(proposed) && return nothing
+    length(proposed) == length(input) && all(isfinite, proposed) || return nothing
+
+    # At a corner or a change of the highest non-target, a short local repair can stall.
+    # Search from the clipped solver point and the same deterministic restarts as screening.
+    lo, hi = witness_box(input; radius = result.radius)
+    start = reshape(clamp.(vec(proposed), lo, hi), size(input))
+    candidate = find_box_witness(
+        result.stages,
+        start,
+        result.non_targets,
+        result.targets,
+        lo,
+        hi;
+        result.margin,
+    )
+    isnothing(candidate) && return nothing
+    proof = check_witness(result, input, candidate)
+    return proof == "invalid" ? nothing : (witness = candidate, proof = proof)
+end
 
 end # module BackwardBounds
