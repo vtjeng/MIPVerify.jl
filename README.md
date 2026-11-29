@@ -24,8 +24,8 @@ example, can small changes to the pixels make a classifier read a handwritten 9 
       <td width="50%" align="center"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/benchmarks/?interval=90&amp;fixed=0"><img src="https://raw.githubusercontent.com/vtjeng/MIPVerify.jl/benchmark-results/nightly-runtime.png" width="380" alt="Nightly WK17a verification time in minutes over the latest 90 days."></a></td>
     </tr>
     <tr>
-      <td>Adjust two pixels to see how the verifier rules out rival digits. Then follow the same checks on handwritten images from MNIST.</td>
-      <td>Compare nightly runs on the first 500 MNIST test images. See how verification time has changed across revisions of MIPVerify.jl.</td>
+      <td>Explore a toy problem with two pixels to better understand how we can verify the behavior of the network without solving a full optimization problem for each image.</td>
+      <td>Compare nightly runs on the first 500 MNIST test images to see how verification performance has improved over time.</td>
     </tr>
   </tbody>
 </table>

@@ -24,7 +24,7 @@ def preview_figure(title, subtitle):
 
 
 def funnel_chart():
-    figure = preview_figure("How do we make the solver efficient", "WK17a · MNIST test images")
+    figure = preview_figure("How do we make the verifier efficient?", "WK17a · MNIST test images")
     ax = figure.add_axes((0, 0, 1, 1), xlim=(0, 380), ylim=(202, 0), frameon=False)
     ax.set_axis_off()
     # WK17a images entering each stage in the walkthrough's measured run.
