@@ -1,0 +1,53 @@
+name: Paired early score-range experiment
+on:
+  push:
+    branches: [codex/screen-score-ranges]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      LANE: ${{ matrix.lane }}
+      JULIA_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12.6'
+      - name: Prepare matched environments
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" 407294964acddaffc32401389040ac951d2dbaff
+          git worktree add --detach "$RUNNER_TEMP/early" HEAD
+          for arm in base early; do
+            project="$RUNNER_TEMP/$arm/benchmarks"
+            gzip -dc benchmarks/score_range_study/Manifest.toml.gz | sed 's@path = "../checkout"@path = ".."@' > "$project/Manifest.toml"
+            julia --project="$project" -e 'using Pkg; Pkg.instantiate(); using MIPVerify, HiGHS; @assert realpath(pkgdir(MIPVerify)) == realpath(joinpath(dirname(Base.active_project()),".."))'
+          done
+      - name: Run paired public API timings
+        run: |
+          mkdir output
+          core=$(python3 -c 'import os;print(min(os.sched_getaffinity(0)))')
+          arms=(base early early base)
+          if (( LANE % 2 == 0 )); then arms=(early base base early); fi
+          for i in 0 1 2 3; do
+            arm=${arms[$i]}
+            rep=$((i / 2 + 1))
+            taskset -c "$core" julia --project="$RUNNER_TEMP/$arm/benchmarks" benchmarks/score_range_study/measure.jl "$core" "$LANE" 8 "$arm" "$rep" "output/$LANE-$rep-$arm.csv"
+          done
+      - name: Compare bounds on individual rivals outside the timed calls
+        run: julia --project="$RUNNER_TEMP/base/benchmarks" benchmarks/score_range_study/compare.jl "$LANE" 8 "output/bounds-$LANE.csv"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pairs-${{ matrix.lane }}
+          path: output
