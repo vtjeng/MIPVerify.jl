@@ -1,27 +1,35 @@
 # Deferring the Target LP relaxation
 
-Target LP temporarily lets integer variables take fractional values, then checks whether interval
-bounds on the scores already rule out every rival. If the bounds settle the image, the verifier has
-changed and restored the variables without solving a linear program. We tested checking the
-intervals first so those images could skip both operations.
+Target LP checks whether a rival digit can tie or beat the true digit. Its **interval check**
+compares score ranges over all allowed changes to the pixels. For example, if a rival can score at
+most 2 and the true digit always scores at least 3, that rival cannot tie. If the ranges rule out
+every rival, Target LP can finish without solving a linear program (LP).
 
-We kept the existing solver. Backward screening rules out rivals before model construction. If it
-rules out all rivals or finds a verified adversarial example, the image never reaches Target LP. In
-the default MNIST runs, Target LP’s own interval check left at least one rival open on each of the
-remaining images (34 WK17a and 49 RSL18a), so all 83 needed a margin LP. We disabled screening to
-measure cases where the new order could help. On eight WK17a images it skipped the relaxation, but
-the total time for those images fell by 0.21 seconds in one repeat and rose by 0.11 seconds in the
-other. That gave us too little evidence of a speedup to justify maintaining a separate interval
-calculation that must account for binary bounds before relaxation.
-[Archived solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699)
+We compared two ways to use that check after the verifier has built its solver model:
 
-| Network | Backward screen | Target-margin LPs | Images | Before (s) | After (s) | Time change ± repeat spread |
-| ------- | --------------- | ----------------- | -----: | ---------: | --------: | --------------------------: |
-| WK17a   | Default         | At least one      |      8 |     35.261 |    34.709 |            -1.56% ± 3.65 pp |
-| WK17a   | Off             | None              |      8 |      5.243 |     5.193 |            -0.95% ± 0.79 pp |
-| WK17a   | Off             | At least one      |      8 |      8.911 |     9.031 |            +1.35% ± 5.44 pp |
-| RSL18a  | Default         | At least one      |      8 |    990.340 |   992.176 |            +0.19% ± 0.42 pp |
-| RSL18a  | Off             | At least one      |      8 |    623.310 |   624.628 |            +0.21% ± 0.29 pp |
+- **Current solver (relax first).** Prepare the model for an LP by temporarily letting integer
+  variables take fractional values. Then check the score ranges. If the ranges settle the image, the
+  solver still has to restore the variables it changed.
+- **Proposed solver (check first).** Check the score ranges first. Prepare the model for an LP only
+  if a rival survives.
+  [Archived solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699)
+
+We kept the current solver. With default backward screening, 83 images reached Target LP. Each still
+had a rival that needed an LP after the score-range check, so changing the order only postponed
+preparation. To measure how much time skipping preparation could save, we turned off the earlier
+backward screen for both solvers. Target LP still checked the score ranges. Eight WK17a images that
+had previously been settled before model construction now reached Target LP, and the score ranges
+ruled out every rival. Checking first skipped preparation on all eight. Together they took 0.21
+seconds less in the first repeat and 0.11 seconds more in the second. That gave us no repeatable
+saving to justify maintaining the extra calculation for score bounds before relaxation.
+
+| Network | Backward screen | Target-margin LPs | Images | Relax first (s) | Check first (s) | Time change ± repeat spread |
+| ------- | --------------- | ----------------- | -----: | --------------: | --------------: | --------------------------: |
+| WK17a   | Default         | At least one      |      8 |          35.261 |          34.709 |            -1.56% ± 3.65 pp |
+| WK17a   | Off             | None              |      8 |           5.243 |           5.193 |            -0.95% ± 0.79 pp |
+| WK17a   | Off             | At least one      |      8 |           8.911 |           9.031 |            +1.35% ± 5.44 pp |
+| RSL18a  | Default         | At least one      |      8 |         990.340 |         992.176 |            +0.19% ± 0.42 pp |
+| RSL18a  | Off             | At least one      |      8 |         623.310 |         624.628 |            +0.21% ± 0.29 pp |
 
 Times are the summed end-to-end seconds for the eight images in each row, averaged over two runs. A
 negative change means the candidate took less time. The ± value is the absolute difference between
