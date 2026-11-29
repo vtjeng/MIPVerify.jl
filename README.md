@@ -181,8 +181,9 @@ work can inspect the evidence without merging the experimental code.
   Across 32 targeted WK17a images, ordering non-targets by their original scores reduced pairwise
   comparisons from 86 to 40. End-to-end timing differences on both WK17a and RSL18a were within
   repeat variation, so the verifier keeps label order.
-- **Deferring the Target LP relaxation.** We kept the existing solver because checking score bounds
-  first saved no model changes on any of the 83 default MNIST cases that reached Target LP. With
+- **Deferring the Target LP relaxation.** Backward screening settled most MNIST images before model
+  construction. On each of the 83 that reached Target LP, its interval check still left a rival that
+  needed an LP. Checking the intervals earlier therefore saved no relaxations in those runs. With
   screening disabled, eight WK17a images avoided the relaxation, but the saving in end-to-end time
   did not repeat.
   [Benchmark report](./benchmarks/reports/2026-11-29-deferred-target-relaxation/README.md) ·

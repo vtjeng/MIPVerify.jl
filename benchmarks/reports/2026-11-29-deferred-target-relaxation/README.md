@@ -5,13 +5,14 @@ bounds on the scores already rule out every rival. If the bounds settle the imag
 changed and restored the variables without solving a linear program. We tested checking the
 intervals first so those images could skip both operations.
 
-We kept the existing solver. With default screening, all 34 WK17a and all 49 RSL18a images that
-reached Target LP needed a linear program. Moving the interval check earlier therefore saved no
-model changes on those images. We disabled screening to measure cases where the new order could
-help. On eight WK17a images it skipped the relaxation, but the total time for those images fell by
-0.21 seconds in one repeat and rose by 0.11 seconds in the other. That gave us too little evidence
-of a speedup to justify maintaining a separate interval calculation that must account for binary
-bounds before relaxation.
+We kept the existing solver. Backward screening rules out rivals before model construction. If it
+rules out all rivals or finds a verified adversarial example, the image never reaches Target LP. In
+the default MNIST runs, Target LP’s own interval check left at least one rival open on each of the
+remaining images (34 WK17a and 49 RSL18a), so all 83 needed a margin LP. We disabled screening to
+measure cases where the new order could help. On eight WK17a images it skipped the relaxation, but
+the total time for those images fell by 0.21 seconds in one repeat and rose by 0.11 seconds in the
+other. That gave us too little evidence of a speedup to justify maintaining a separate interval
+calculation that must account for binary bounds before relaxation.
 [Archived solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699)
 
 | Network | Backward screen | Target-margin LPs | Images | Before (s) | After (s) | Time change ± repeat spread |
@@ -62,6 +63,25 @@ image 19. On RSL18a, two of the first 100 images skipped the model and all other
 target-margin LPs. The [selection](selection.csv) gives every timed image and CPU. The
 [untimed traces](probes.csv) give the LP count and the number of times the target-margin routine
 relaxed integrality.
+
+The eight WK17a images that skipped the relaxation with screening disabled show how screening
+changes the sample. With default screening, backward bounds certified all eight before model
+construction in both repeats.
+[Per-image outcomes](../2026-11-29-public-default/default/WK17a/outcomes-by-repeat.csv)
+
+### Can an image pass backward screening and still need zero margin LPs?
+
+Yes. When backward screening runs, reaching Target LP means a rival survived the backward bound on
+its score difference. Target LP then checks an interval derived from the variables in the solver
+model. The two bounds can differ even on the same input range.
+
+For a one-pixel example, take $x \in [0,1]$ and a hidden ReLU with input $z=3x-1$ and output
+$h=\max(0,z)$. Give the true class a score of $0.25$ and two rivals scores of $-h$ and $-1$. The
+second rival loses immediately. For the first, the backward screen uses the lower line $h \ge z$ on
+$[-1,2]$. Its upper bound on the rival’s lead is $-z-0.25$, which reaches $+0.75$ at $z=-1$. That
+leaves a tie open. The solver model also has the bound $h \ge 0$, so its interval check gives
+$-h-0.25 \le -0.25$ and rules out the last rival. On this example the public verifier built the
+model and made zero bound-solver calls.
 
 ## Paired measurements
 
