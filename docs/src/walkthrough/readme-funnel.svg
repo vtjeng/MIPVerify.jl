@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="202" viewBox="0 0 380 202" role="img" aria-labelledby="title desc">
+  <title id="title">Which images reach the solver?</title>
+  <desc id="desc">WK17a MNIST test images reaching each stage of the verifier.</desc>
+  <rect width="380" height="202" fill="white"/>
+  <g font-family="Arial, sans-serif" fill="#172522">
+    <text x="12" y="25" font-size="18" font-weight="bold">Which images reach the solver?</text>
+    <text x="12" y="45" font-size="13" fill="#53655e">WK17a · MNIST test images</text>
+    <path d="M13 67 H115 L113.75 102 H14.25 Z" fill="#a9d6c7"/>
+    <path d="M14.25 102 H113.75 L66.73 137 H61.27 Z" fill="#5aa88e"/>
+    <path d="M61.27 137 H66.73 L64.87 172 H63.13 Z" fill="#14725b"/>
+    <path d="M13 67 H115 M14.25 102 H113.75 M61.27 137 H66.73 M63.13 172 H64.87" stroke="#196d57" stroke-width="2"/>
+    <g font-size="14">
+      <text x="131" y="72">Check original image</text>
+      <text x="131" y="107">Bound rival scores</text>
+      <text x="131" y="142">Test candidate images</text>
+      <text x="131" y="177">Call the solver</text>
+    </g>
+    <g font-size="16" text-anchor="end" font-weight="bold" fill="#173e33">
+      <text x="366" y="72">2,000</text>
+      <text x="366" y="107">1,951</text>
+      <text x="366" y="142">107</text>
+      <text x="366" y="177">34</text>
+    </g>
+  </g>
+</svg>

@@ -9,11 +9,26 @@
 [pkgeval-img]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/M/MIPVerify.svg
 [pkgeval-url]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/M/MIPVerify.html
 
-_A package for evaluating the robustness of neural networks using Mixed Integer Programming (MIP).
-See the [companion paper](https://arxiv.org/abs/1711.07356) for full details and results._
+MIPVerify.jl uses mixed-integer programming to verify the robustness of neural networks. For
+example, can small changes to the pixels make a classifier read a handwritten 9 as a 5?
+[Companion paper](https://arxiv.org/abs/1711.07356).
 
-**Evaluating Robustness of Neural Networks with Mixed Integer Programming** _Vincent Tjeng, Kai
-Xiao, Russ Tedrake_ https://arxiv.org/abs/1711.07356
+<table>
+  <thead><tr>
+    <th><a href="https://vtjeng.github.io/MIPVerify.jl/dev/walkthrough/">Try the interactive walkthrough</a></th>
+    <th><a href="https://vtjeng.github.io/MIPVerify.jl/dev/benchmarks/?interval=90&amp;fixed=0">Explore the nightly benchmarks</a></th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td width="50%"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/walkthrough/"><img src="docs/src/walkthrough/readme-funnel.svg" width="380" alt="Of 2,000 WK17a test images, 1,951 reach score bounding, 107 reach candidate testing, and 34 reach the solver."></a></td>
+      <td width="50%"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/benchmarks/?interval=90&amp;fixed=0"><img src="https://raw.githubusercontent.com/vtjeng/MIPVerify.jl/benchmark-results/nightly-runtime.png" width="380" alt="Nightly WK17a verification time in minutes over the latest 90 days."></a></td>
+    </tr>
+    <tr>
+      <td>Adjust two pixels to see how the verifier rules out rival digits. Then follow the same checks on handwritten images from MNIST.</td>
+      <td>Compare nightly runs on the first 500 MNIST test images. See how verification time has changed across revisions of MIPVerify.jl.</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Getting Started
 
@@ -110,6 +125,9 @@ The package provides
 - Sample neural networks, including the networks verified in our paper.
 
 ## Results in Brief
+
+**Evaluating Robustness of Neural Networks with Mixed Integer Programming** _Vincent Tjeng, Kai
+Xiao, Russ Tedrake_ https://arxiv.org/abs/1711.07356
 
 Below is a modified version of Table 1 from our paper, where we report the adversarial error for
 classifiers to bounded perturbations with l-infinity norm-bound `eps`. For our verifier, a time
