@@ -149,3 +149,87 @@ using MIPVerify
     @test stats.relu_layers[1].tightening_algorithm == "backward"
     @test stats.current_relu_layer_index == 0
 end
+
+@testset "Consecutive hidden-neuron objectives" begin
+    # Two copies of x cancel in the first objective. Back-substitution proves
+    # it equals the bias -0.1 and skips its lower bound. The next objective
+    # is 2x - x = x. Both of its bounds need back-substitution to recover x.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear(ones(1, 2), zeros(2)),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 2.0; -1.0 -1.0], [-0.1, 0.0]),
+            MIPVerify.ReLU(),
+            # A final affine layer makes this a complete network with two hidden layers.
+            MIPVerify.Linear(ones(2, 1), zeros(1)),
+        ],
+        "shared inputs",
+    )
+    BB = MIPVerify.BackwardBounds
+    # On [1/4, 3/4], interval arithmetic alone leaves the first unit open.
+    stages = BB.compile_stages(net, (1,))
+    hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.25)
+    lower, upper = hidden[2]
+    @test upper[1] < 0
+    @test lower[2] ≈ only(lo)
+    @test upper[2] ≈ only(hi)
+end
+
+@testset "Backward affine scratch storage" begin
+    BB = MIPVerify.BackwardBounds
+    # An identity stage preserves both objective coefficients and exposes stale scratch entries.
+    stage = only(
+        BB.compile_stages(
+            MIPVerify.Sequential([MIPVerify.Linear([1.0 0.0; 0.0 1.0], zeros(2))], "identity"),
+            (2,),
+        ),
+    )
+    objective = [1.0, -1.0]
+    scratch = fill(5.0, 2)
+    # A zero intercept leaves only the weighted objective in this identity calculation.
+    plane, _ = BB.backward_affine!(scratch, stage, objective, 0.0)
+    @test plane === scratch
+    @test plane ≈ objective
+    # Float32 storage could round an outward-rounded coefficient back down.
+    @test_throws MethodError BB.backward_affine!(zeros(Float32, 2), stage, objective, 0.0)
+    # A single coefficient cannot cover the two inputs or the two outputs.
+    @test_throws DimensionMismatch BB.backward_affine!(zeros(1), stage, objective, 0.0)
+    @test_throws DimensionMismatch BB.backward_affine!(scratch, stage, zeros(1), 0.0)
+    # Distinct views overlap at the middle entry. Reject them before clearing the destination.
+    storage = collect(1.0:3.0)
+    @test_throws ArgumentError BB.backward_affine!(
+        view(storage, 1:2),
+        stage,
+        view(storage, 2:3),
+        0.0,
+    )
+    @test storage == 1:3
+
+    # The first stage runs last and can overwrite the objective after the second
+    # stage consumes it. Positive hidden bounds keep the intervening ReLU active.
+    stages = [stage, stage]
+    hidden = [(ones(2), fill(2.0, 2))]
+    buffers = [similar(scratch), similar(scratch)]
+    plane, _ = BB.backward_plane(stages, 2, objective, hidden, buffers)
+    @test plane === buffers[1]
+    initial_objective, initial_scratch = copy(objective), copy(scratch)
+    @test_throws ArgumentError BB.backward_plane(stages, 2, objective, hidden, [objective, scratch])
+    @test objective == initial_objective
+    @test scratch == initial_scratch
+
+    # Either endpoint of a crossing ReLU must survive every scratch write,
+    # including writes by a stage other than the one that reads the bounds.
+    for endpoint in (1, 2), k in eachindex(buffers)
+        crossing = [(fill(-1.0, 2), ones(2))]
+        aliased = copy(buffers)
+        aliased[k] = only(crossing)[endpoint]
+        saved_bounds = deepcopy(crossing)
+        @test_throws ArgumentError BB.backward_plane(stages, 2, objective, crossing, aliased)
+        @test crossing == saved_bounds
+    end
+
+    # With no affine stage to traverse, the objective already describes the input.
+    plane, intercept = BB.backward_plane(stages, 0, objective, hidden, buffers)
+    @test plane === objective
+    @test iszero(intercept)
+end
