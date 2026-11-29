@@ -80,6 +80,13 @@ jobs:
             --log-level warn \
             --out /tmp/bench-wk17a
 
+      - name: Install uv for the README chart
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.8"
+          python-version: "3.11"
+          working-directory: benchmarks/analysis
+
       - name: Update the results tree and stage what changed
         id: results
         env:
@@ -133,6 +140,8 @@ jobs:
           cp -R "${RUN_DIR}" "/tmp/publish/runs/${DATE}/"
           cp /tmp/benchmark-results/tracking.csv /tmp/publish/tracking.csv
           python3 benchmarks/analysis/build_dashboard_data.py /tmp/benchmark-results /tmp/publish/daily.json
+          uv run --project benchmarks/analysis --frozen python benchmarks/analysis/plot_readme_previews.py runtime \
+            /tmp/publish/daily.json /tmp/publish/nightly-runtime.png
 
           echo "date=${DATE}" >> "$GITHUB_OUTPUT"
 
