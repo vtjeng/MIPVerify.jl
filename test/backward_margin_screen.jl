@@ -412,6 +412,30 @@ end
     end
 end
 
+@testset "Repair a solver point at an inactive ReLU" begin
+    # The target needs a positive ReLU output to overcome a one-ulp deficit.
+    # Just below the kink, local ascent has zero gradient even though the
+    # allowed interval contains an entire half-interval of strict witnesses.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear(ones(1, 1), [-0.5]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([0.0 1.0], [eps(0.5), 0.0]),
+        ],
+        "stalled repair",
+    )
+    input = [0.5]
+    proposed = [prevfloat(0.5)]
+    BB = MIPVerify.BackwardBounds
+    check = BB.prepare_witness_check(net, input, [1], [2]; radius = 0.125, margin = 0)
+    @test BB.check_witness(check, input, proposed) == "invalid"
+    repaired = BB.repair_witness(check, input, proposed)
+    @test !isnothing(repaired)
+    if !isnothing(repaired)
+        @test BB.check_witness(check, input, repaired.witness) != "invalid"
+    end
+end
+
 @testset "Witness repair accumulates improving steps" begin
     # The largest individual repair step is 0.02. Starting at zero, only
     # accumulated progress can reach the target threshold of 0.021.
