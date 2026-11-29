@@ -144,6 +144,7 @@ end
     stages = compile_stages(network, size(center))
     hidden, _, _ = hidden_bounds(stages, center)
     bounded = bounded_fallback_network(network, hidden, MIPVerify.target_lp)
+    # Check both ends and the center of the radius-0.1 box.
     for pixel in [0.4, 0.5, 0.6]
         @test bounded([pixel]) == network([pixel])
     end
@@ -181,6 +182,7 @@ end
     @test !haskey(original, :Model)
     @test !haskey(original, :SolveStatus)
     @test !haskey(original, :VerificationSource)
+    @test original[:ScreenTime] > 0 # The original input was checked before building a model.
     @test original[:WitnessVerified]
     @test original[:PerturbedInputValue] == [0.5]
     # Identical constant scores attain a tie at the corner.
@@ -668,7 +670,12 @@ end
     net = MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, 0.0])], "linear target")
     input = [0.0]
     check = MIPVerify.BackwardBounds.prepare_witness_check(
-        net, input, [1, 3], [2]; radius = 0.125, margin = 1/16,
+        net,
+        input,
+        [1, 3],
+        [2];
+        radius = 0.125,
+        margin = 1/16,
     )
     checked = repair_witness(check, input, input)
     @test !isnothing(checked)
@@ -688,14 +695,21 @@ end
             MIPVerify.Linear([1.0 0 -1; 0 1 -1], [0.0, 0.0, 0.15]),
             MIPVerify.ReLU(),
             MIPVerify.Linear([1.0 0 -1; -1 0 1; 1 1 1], zeros(3)),
-        ], "opposing non-targets",
+        ],
+        "opposing non-targets",
     )
     # Relative to the shared neuron, the target scores zero and its rivals
     # score t and -t. Neither pairwise bound excludes a lead of 1/32 on its
     # own, but the target cannot beat both rivals on the same input.
     for algorithm in (MIPVerify.lp, MIPVerify.mip)
-        result = screened_test_result(net, [0.5], 2; invert_target_selection = false,
-            margin = 1/32, tightening_algorithm = algorithm)
+        result = screened_test_result(
+            net,
+            [0.5],
+            2;
+            invert_target_selection = false,
+            margin = 1/32,
+            tightening_algorithm = algorithm,
+        )
         @test haskey(result, :Model)
         @test result[:SolveStatus] == MOI.INFEASIBLE
         @test !result[:WitnessVerified]

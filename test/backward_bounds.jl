@@ -95,6 +95,7 @@ using MIPVerify
         [
             MIPVerify.Linear(ones(1, 1), [-0.5]),
             MIPVerify.ReLU(),
+            # Center the second ReLU kink halfway across the first output range [0, 0.1].
             MIPVerify.Linear(ones(1, 1), [-0.05]),
             MIPVerify.ReLU(MIPVerify.interval_arithmetic),
             MIPVerify.Linear(ones(1, 2), zeros(2)),
@@ -136,6 +137,7 @@ using MIPVerify
     model = Model()
     stats = MIPVerify.VerificationStats()
     model.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(MIPVerify.target_lp, stats)
+    # Use the same radius-0.1 box around 0.5 as the backward screen.
     pixel = @variable(model, 0.4 <= p <= 0.6)
     bounded([pixel])
     summary = MIPVerify.summarize_verification_stats(stats)

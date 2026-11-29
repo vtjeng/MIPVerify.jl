@@ -55,7 +55,13 @@ function main()
     end
 
     effective_screen(metrics, objective) =
-        benchmark_backward_screen(metrics) && objective == "feasibility"
+        benchmark_backward_screen(metrics) &&
+        objective == "feasibility" &&
+        (
+            benchmark_schema_version(metrics) >= 8 ||
+            !(:tightening_algorithm in propertynames(metrics)) ||
+            metrics[1, :tightening_algorithm] == "target_lp"
+        )
     baseline_screen = effective_screen(baseline, baseline_objective)
     candidate_screen = effective_screen(candidate, candidate_objective)
     screens_match = baseline_screen == candidate_screen

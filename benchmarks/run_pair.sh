@@ -78,13 +78,13 @@ trap cleanup EXIT
 
 run_side() {
     local name="$1" sha="$2" objective="$3" screen="$4"
-    local objective_args=()
+    local driver_args=(--out "$OUT/$name" --samples "$SAMPLES" --tightening "$TIGHTENING"
+        --main-time-limit "$MAIN_TL" --norm-order "$NORM" --log-level warn)
     if [ -n "$objective" ]; then
-        objective_args=(--objective "$objective")
+        driver_args+=(--objective "$objective")
     fi
-    local screen_args=()
     if [ -n "$screen" ]; then
-        screen_args=(--backward-screen "$screen")
+        driver_args+=(--backward-screen "$screen")
     fi
     local wt; wt="$(mktemp -d)"; WORKTREES+=("$wt")
     echo "[$name @ $sha] add worktree + instantiate pinned benchmarks env"
@@ -99,10 +99,7 @@ run_side() {
         Pkg.instantiate()
     ' )
     echo "[$name @ $sha] run WK17a benchmark (samples $SAMPLES, tightening $TIGHTENING, objective ${objective:-commit-default})"
-    ( cd "$wt" && julia --project=benchmarks benchmarks/benchmark_wk17a_first100.jl \
-        --out "$OUT/$name" --samples "$SAMPLES" --tightening "$TIGHTENING" \
-        --main-time-limit "$MAIN_TL" --norm-order "$NORM" --log-level warn \
-        "${objective_args[@]}" "${screen_args[@]}" )
+    ( cd "$wt" && julia --project=benchmarks benchmarks/benchmark_wk17a_first100.jl "${driver_args[@]}" )
 }
 
 run_side base "$BASE" "$BASE_OBJECTIVE" "$BASE_SCREEN"
