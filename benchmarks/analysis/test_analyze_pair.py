@@ -10,11 +10,11 @@ from analyze_pair import (
     Series,
     build_series_frame,
     joined_frame,
-    status_markdown,
     load_tightening_algorithm,
     paired_tightening_algorithm,
     series_stats,
     stats_markdown,
+    status_markdown,
 )
 
 
