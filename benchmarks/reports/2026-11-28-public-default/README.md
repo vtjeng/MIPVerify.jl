@@ -1,5 +1,8 @@
 # Public feasibility verification on 2,000 WK17a images
 
+For the final paired run on the reviewed code, see the
+[November 29 report](../2026-11-29-public-default/README.md).
+
 This comparison calls `MIPVerify.find_adversarial_example` on MNIST test images 1–2,000 with the
 WK17a network. Both configurations use the same implementation and settings. For the feasibility
 objective, the candidate enables `backward_screen`, the public default. The baseline disables it.
