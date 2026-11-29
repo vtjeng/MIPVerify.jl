@@ -41,6 +41,11 @@ class SeriesStatsTests(unittest.TestCase):
             verification_source=["backward_bound", "mip"],
         )
         self.assertEqual(list(joined_frame(base, candidate)["sample_index"]), [2])
+        # Only the first candidate row ran the screen. A legacy run has no screen evidence.
+        self.assertEqual(
+            list(joined_frame(candidate, candidate, screened=True)["sample_index"]), [1]
+        )
+        self.assertTrue(joined_frame(base, candidate, screened=True).empty)
         report = status_markdown(base, candidate, "before", "after")
         self.assertIn("| INFEASIBLE | 2 | 2 |", report)
         self.assertNotIn("NO_SOLVER", report)

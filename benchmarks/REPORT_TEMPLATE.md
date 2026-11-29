@@ -281,7 +281,7 @@ measurement caveat]
 > Status-count table first (one row per status present, sorted; counts right-aligned), then a one-
 > sentence prose line stating how many samples changed verification status, how many changed
 > semantic outcome, and whether the two sets overlap. Then a plain `Verification status:` label
-> above the verification- status transition table, then a plain `Semantic outcome:` label above the
+> above the verification-status transition table, then a plain `Semantic outcome:` label above the
 > semantic-outcome transition table. Both transition tables share the columns
 > `transition | n | samples`; transitions use the `` `A` → `B` `` form and list every affected
 > sample index. (`analyze_pair.py` emits these under `### Verification status (all samples)`,

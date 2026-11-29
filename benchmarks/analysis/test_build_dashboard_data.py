@@ -27,8 +27,8 @@ class DashboardArchiveTests(unittest.TestCase):
             self.assertNotIn("num_witness_verified", legacy)
             self.assertNotIn("adversarial_example_objective", legacy)
 
-            # Two immutable runs share a date. Append them out of order so the
-            # latest timestamp decides which run and which zero count are shown.
+            # Three runs share a date. The 18:00 nightly supersedes 06:00, and the
+            # 23:00 manual run with screening disabled must not displace it.
             # Modern runs explicitly name their objective in the metrics CSV.
             for hour, verified in [("18", 0), ("06", 1), ("23", 1)]:
                 run_id = f"2026-03-07T{hour}-00-00Z-revision"

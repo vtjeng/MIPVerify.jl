@@ -427,10 +427,8 @@ function repair_witness(
     return nothing
 end
 
-function find_box_witness(stages, x, y, bounds, lo, hi)
-    rng = MersenneTwister(1)
-    for j in sortperm(bounds, rev = true)
-        bounds[j] < 0 && continue
+function find_box_witness(stages, x, y, targets, lo, hi; rng = MersenneTwister(1))
+    for j in targets
         for start in 1:4
             z = start == 1 ? copy(vec(x)) : lo + (hi-lo) .* rand(rng, length(lo))
             for _ in 1:32
@@ -438,7 +436,7 @@ function find_box_witness(stages, x, y, bounds, lo, hi)
                 if act[end][j] > act[end][y] && confirms_witness(stages, z, y, j)
                     return reshape(z, size(x))
                 end
-                g = zeros(length(bounds))
+                g = zeros(length(act[end]))
                 g[j], g[y] = 1, -1
                 for k in reverse(eachindex(stages))
                     g = stages[k].weights * g
@@ -467,8 +465,8 @@ function search_checked_witness(
     targets = setdiff(eachindex(bounds), y),
 )
     lower, upper = witness_box(x; radius)
-    for target in sortperm(bounds; rev = true)
-        bounds[target] < 0 && break
+    open_targets = filter(j -> bounds[j] >= 0, sort(targets; by = j -> bounds[j], rev = true))
+    for target in open_targets
         point = ifelse.(corners[target], upper, lower)
         proof = check_witness(stages, point, y, lower, upper; targets, exact_stages)
         if proof != "invalid"
@@ -480,7 +478,7 @@ function search_checked_witness(
             )
         end
     end
-    proposed = find_box_witness(stages, x, y, bounds, lower, upper)
+    proposed = find_box_witness(stages, x, y, open_targets, lower, upper)
     checked = repair_witness(stages, x, proposed, y; radius, targets, exact_stages)
     checked === nothing && return nothing
     return (; checked..., source = "ascent", repaired = vec(checked.witness) != vec(proposed))
@@ -570,14 +568,36 @@ search_checked_witness(result::NamedTuple, input) = search_checked_witness(
     exact_stages = result.exact_stages,
 )
 
-repair_witness(result::NamedTuple, input, proposed) = repair_witness(
-    result.stages,
-    input,
-    proposed,
-    result.true_label;
-    radius = result.radius,
-    targets = result.targets,
-    exact_stages = result.exact_stages,
-)
+function repair_witness(result::NamedTuple, input, proposed)
+    checked = repair_witness(
+        result.stages,
+        input,
+        proposed,
+        result.true_label;
+        radius = result.radius,
+        targets = result.targets,
+        exact_stages = result.exact_stages,
+    )
+    !isnothing(checked) && return checked
+    isnothing(proposed) && return nothing
+    length(proposed) == length(input) && all(isfinite, proposed) || return nothing
+
+    # Local repair can stall at a ReLU kink where its gradient vanishes.
+    # Use a separate random stream so repair explores new starts after a failed pre-solver search.
+    lo, hi = witness_box(input; radius = result.radius)
+    start = reshape(clamp.(vec(proposed), lo, hi), size(input))
+    candidate = find_box_witness(
+        result.stages,
+        start,
+        result.true_label,
+        result.targets,
+        lo,
+        hi;
+        rng = MersenneTwister(2),
+    )
+    isnothing(candidate) && return nothing
+    proof = check_witness(result, input, candidate)
+    return proof == "invalid" ? nothing : (witness = candidate, proof = proof)
+end
 
 end # module BackwardBounds

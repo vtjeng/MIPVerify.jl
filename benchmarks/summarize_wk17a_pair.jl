@@ -76,6 +76,10 @@ function main()
         if !(:verification_status in propertynames(frame))
             frame.verification_status = frame.solve_status
         end
+        frame.screened =
+            :verification_source in propertynames(frame) ?
+            in.(frame.verification_source, Ref(("backward_bound", "corner", "pgd"))) :
+            falses(nrow(frame))
         frame.built_model = if :verification_source in propertynames(frame)
             frame.verification_source .== "mip"
         else
@@ -84,6 +88,15 @@ function main()
     end
     joined = innerjoin(base, cand; on = :sample_index, renamecols = "_baseline" => "_candidate")
     println("samples_joined,$(nrow(joined))")
+    screened = joined[joined.screened_baseline .& joined.screened_candidate, :]
+    println("samples_settled_by_both_screens,$(nrow(screened))")
+    if !isempty(screened)
+        print_distribution(
+            "screened_total",
+            Float64.(screened.total_time_seconds_baseline),
+            Float64.(screened.total_time_seconds_candidate),
+        )
+    end
     models = joined[joined.built_model_baseline .& joined.built_model_candidate, :]
     println("samples_with_both_models,$(nrow(models))")
     if !isempty(models)

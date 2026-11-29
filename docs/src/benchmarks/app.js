@@ -37,13 +37,13 @@ const groups = {
     ],
     [
       "median_solve_time_seconds",
-      "Median sample solve time",
-      "50th percentile of the per-sample solve times.",
+      "Median solve time",
+      "50th percentile of solve times for samples sent to the solver. Older runs include samples settled without a solve.",
     ],
     [
       "p90_solve_time_seconds",
       "90th percentile solve time",
-      "90th percentile of the per-sample solve times.",
+      "90th percentile of solve times for samples sent to the solver. Older runs include samples settled without a solve.",
     ],
   ],
   "Sample counts": [

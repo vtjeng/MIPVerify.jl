@@ -186,8 +186,8 @@ Results are committed to the
 | `wall_clock_seconds`                           | Total wall-clock time for the benchmark run                                                                                |
 | `sum_total_time_seconds`                       | Sum of per-sample total times                                                                                              |
 | `sum_solve_time_seconds`                       | Sum of per-sample solve times                                                                                              |
-| `median_solve_time_seconds`                    | Median per-sample solve time                                                                                               |
-| `p90_solve_time_seconds`                       | 90th percentile per-sample solve time                                                                                      |
+| `median_solve_time_seconds`                    | Median solve time among samples sent to the solver (blank for none)                                                        |
+| `p90_solve_time_seconds`                       | 90th percentile solve time among samples sent to the solver (blank for none)                                               |
 | `num_samples`                                  | Number of samples evaluated                                                                                                |
 | `num_skipped_predicted_in_targeted`            | Already-misclassified inputs skipped before model construction; subset of adversarial outcomes                             |
 | `num_certified_no_adversarial_example`         | Samples proven robust (infeasible)                                                                                         |
