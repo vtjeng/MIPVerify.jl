@@ -1,0 +1,173 @@
+{
+  "network": "RSL18a",
+  "mode": "default",
+  "images": 100,
+  "repeats": 2,
+  "revisions": [
+    "6173e6c2266def4fb25177f715da673074caeacb",
+    "6173e6c2266def4fb25177f715da673074caeacb"
+  ],
+  "labels": [
+    "Screen off",
+    "Screen on"
+  ],
+  "elapsed_seconds_by_repeat": {
+    "baseline": [
+      7846.608422042,
+      7472.955529337
+    ],
+    "candidate": [
+      5972.820636928,
+      5694.732885783
+    ]
+  },
+  "mean_total_seconds": [
+    7659.7819756895,
+    5833.776761355501
+  ],
+  "reduction_pct": 23.838866695283844,
+  "noise_pp": 4.878113944899388,
+  "median_ratio": 0.3170712878934918,
+  "outcomes": [
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 2
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 39
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 59
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 2
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 41
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 57
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 12
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 35
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 45
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 12
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 35
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 7
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 42
+    }
+  ],
+  "largest_savings": [
+    64,
+    60,
+    93,
+    44,
+    34
+  ],
+  "largest_regressions": [
+    90,
+    42,
+    10,
+    54,
+    58
+  ]
+}

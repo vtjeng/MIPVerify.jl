@@ -27,21 +27,26 @@ class DashboardArchiveTests(unittest.TestCase):
             self.assertNotIn("num_witness_verified", legacy)
             self.assertNotIn("adversarial_example_objective", legacy)
 
-            # Two immutable runs share a date. Append them out of order so the
-            # latest timestamp decides which run and which zero count are shown.
+            # Three runs share a date. The 18:00 nightly supersedes 06:00, and the
+            # 23:00 manual run with screening disabled must not displace it.
             # Modern runs explicitly name their objective in the metrics CSV.
-            for hour, verified in [("18", 0), ("06", 1)]:
+            for hour, verified in [("18", 0), ("06", 1), ("23", 1)]:
                 run_id = f"2026-03-07T{hour}-00-00Z-revision"
                 with tracking.open("a") as file:
                     file.write(f"2026-03-07,{run_id},revision,12,3\n")
                 run = archive / "runs" / "2026-03-07" / run_id
                 run.mkdir(parents=True)
                 (run / "benchmark_metrics.csv").write_text(
-                    "wall_clock_seconds,num_witness_verified,adversarial_example_objective\n"
-                    f"12,{verified},feasibility\n"
+                    "wall_clock_seconds,num_witness_verified,adversarial_example_objective,"
+                    "backward_screen,num_screen_certified,num_screen_witness\n"
+                    f"12,{verified},feasibility,{'false' if hour == '23' else 'true'},1,0\n"
                 )
             old, latest = daily_rows(archive)
             self.assertEqual(old, legacy)
             self.assertIn("T18-", latest["run_id"])
             self.assertEqual(latest["num_witness_verified"], 0)
             self.assertEqual(latest.get("adversarial_example_objective"), "feasibility")
+            self.assertEqual(latest["backward_screen"], "true")
+            self.assertEqual(latest["num_screen_certified"], 1)
+            self.assertEqual(latest["num_screen_witness"], 0)
+            self.assertNotIn("backward_screen", legacy)

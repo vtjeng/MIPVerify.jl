@@ -22,6 +22,7 @@ export parse_args,
     load_dependency_snapshot,
     write_dependency_snapshot,
     benchmark_objective,
+    benchmark_backward_screen,
     benchmark_schema_version,
     semantic_outcome_schema_version,
     semantic_partition_columns_present,
@@ -153,7 +154,7 @@ const SOURCE_KIND_REPO = "repo"
 const SOURCE_KIND_REGISTRY = "registry"
 const SOURCE_KIND_UNKNOWN = "unknown"
 const NO_DEPENDENCY_CHANGES = "[no dependency changes]"
-const BENCHMARK_SCHEMA_VERSION = 6
+const BENCHMARK_SCHEMA_VERSION = 7
 const SEMANTIC_OUTCOME_SCHEMA_VERSION = 4
 const SEMANTIC_PARTITION_COMPLETENESS_SCHEMA_VERSION = 2
 const WITNESS_SEMANTIC_PARTITION_SCHEMA_VERSION = 3
@@ -174,6 +175,9 @@ const TRACKING_COLUMNS = [
     :benchmark_schema_version,
     :semantic_outcome_schema_version,
     :adversarial_example_objective,
+    :backward_screen,
+    :num_screen_certified,
+    :num_screen_witness,
     :julia_version,
     :dependency_snapshot_sha256,
     :dependency_change_summary,
@@ -208,6 +212,16 @@ function benchmark_objective(metrics::DataFrame)::String
     recorded_schema <= LAST_PRE_OBJECTIVE_SCHEMA_VERSION ||
         error("Benchmark schema $recorded_schema is missing adversarial_example_objective.")
     return CLOSEST_OBJECTIVE
+end
+
+# Schema 7 introduced screening and records the setting even for disabled runs.
+function benchmark_backward_screen(metrics::DataFrame)::Bool
+    if :backward_screen in propertynames(metrics) && !ismissing(metrics[1, :backward_screen])
+        return parse(Bool, string(metrics[1, :backward_screen]))
+    end
+    schema = benchmark_schema_version(metrics)
+    schema < 7 || error("Benchmark schema $schema is missing backward_screen.")
+    return false
 end
 
 """

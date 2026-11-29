@@ -114,7 +114,7 @@ is why this report is retroactive._]
 >   is the affected phase and its aggregate change is the signal, not noise.
 > - Instrumentation-count change when present (e.g. bound solver calls `427,076 → 99,067`, 4.3×).
 > - Outcome/status flips near the time limit: net semantic change (favorable/regressed/none), how
->   many samples flipped solve status, and whether flips changed any verdict.
+>   many samples changed verification status, and whether flips changed any verdict.
 >
 > Keep the median-vs-pooled framing consistent with the Aggregate table below.
 
@@ -276,28 +276,29 @@ measurement caveat]
 
 [optional: interpretive prose, e.g. an issue tie-in]
 
-### Solve status and verdict flips
+### Verification status and verdict flips
 
 > Status-count table first (one row per status present, sorted; counts right-aligned), then a one-
-> sentence prose line stating how many samples changed solve status, how many changed semantic
-> outcome, and whether the two sets overlap. Then a plain `Solve status:` label above the solve-
-> status transition table, then a plain `Semantic outcome:` label above the semantic-outcome
-> transition table. Both transition tables share the columns `transition | n | samples`; transitions
-> use the `` `A` → `B` `` form and list every affected sample index. (`analyze_pair.py` emits these
-> under `### Solve status (all samples)`, `### Solve-status changes`, and
-> `### Semantic-outcome changes`; consolidate them under this one H3 with the two label lines.) Drop
-> the `Semantic outcome:` table when no semantic outcome changed (write `_None._`).
+> sentence prose line stating how many samples changed verification status, how many changed
+> semantic outcome, and whether the two sets overlap. Then a plain `Verification status:` label
+> above the verification-status transition table, then a plain `Semantic outcome:` label above the
+> semantic-outcome transition table. Both transition tables share the columns
+> `transition | n | samples`; transitions use the `` `A` → `B` `` form and list every affected
+> sample index. (`analyze_pair.py` emits these under `### Verification status (all samples)`,
+> `### Verification-status changes`, and `### Semantic-outcome changes`; consolidate them under this
+> one H3 with the two label lines.) Drop the `Semantic outcome:` table when no semantic outcome
+> changed (write `_None._`).
 
-| status                        | {{baseline-label}} `{{short-sha}}` [{{baseline-objective}}] | {{candidate-label}} `{{short-sha}}` [{{candidate-objective}}] |
+| verification status           | {{baseline-label}} `{{short-sha}}` [{{baseline-objective}}] | {{candidate-label}} `{{short-sha}}` [{{candidate-objective}}] |
 | ----------------------------- | ----------------------------------------------------------: | ------------------------------------------------------------: |
 | INFEASIBLE                    |                                                       {{b}} |                                                         {{c}} |
 | OPTIMAL                       |                                                       {{b}} |                                                         {{c}} |
 | SKIPPED_PREDICTED_IN_TARGETED |                                                       {{b}} |                                                         {{c}} |
 | TIME_LIMIT                    |                                                       {{b}} |                                                         {{c}} |
 
-{{one sentence: N samples changed solve status; M changed semantic outcome; overlap/disjoint note}}
+{{one sentence: N samples changed verification status; M changed semantic outcome; overlap/disjoint note}}
 
-Solve status:
+Verification status:
 
 | transition        |     n | samples |
 | ----------------- | ----: | ------- |

@@ -9,10 +9,12 @@ import pandas as pd
 from analyze_pair import (
     Series,
     build_series_frame,
+    joined_frame,
     load_tightening_algorithm,
     paired_tightening_algorithm,
     series_stats,
     stats_markdown,
+    status_markdown,
 )
 
 
@@ -30,6 +32,24 @@ def _series(key: str, label: str, base_column: str, candidate_column: str) -> Se
 
 
 class SeriesStatsTests(unittest.TestCase):
+    def test_direct_certificate_has_a_verdict_but_no_model(self):
+        # Both images are infeasible in the legacy baseline. Screening settles the first.
+        base = pd.DataFrame({"sample_index": [1, 2], "solve_status": ["INFEASIBLE"] * 2})
+        candidate = base.assign(
+            solve_status=["NO_SOLVER", "INFEASIBLE"],
+            verification_status=["INFEASIBLE"] * 2,
+            verification_source=["backward_bound", "mip"],
+        )
+        self.assertEqual(list(joined_frame(base, candidate)["sample_index"]), [2])
+        # Only the first candidate row ran the screen. A legacy run has no screen evidence.
+        self.assertEqual(
+            list(joined_frame(candidate, candidate, screened=True)["sample_index"]), [1]
+        )
+        self.assertTrue(joined_frame(base, candidate, screened=True).empty)
+        report = status_markdown(base, candidate, "before", "after")
+        self.assertIn("| INFEASIBLE | 2 | 2 |", report)
+        self.assertNotIn("NO_SOLVER", report)
+
     def test_zero_movement_has_zero_concentration(self):
         # Both paired values are positive and identical so the total absolute movement is exactly 0.
         merged = pd.DataFrame({"sample_index": [1, 2], "base": [1.0, 2.0], "candidate": [1.0, 2.0]})
