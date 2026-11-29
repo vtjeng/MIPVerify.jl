@@ -181,6 +181,12 @@ work can inspect the evidence without merging the experimental code.
   Across 32 targeted WK17a images, ordering non-targets by their original scores reduced pairwise
   comparisons from 86 to 40. End-to-end timing differences on both WK17a and RSL18a were within
   repeat variation, so the verifier keeps label order.
+- **Deferring the Target LP relaxation.** We kept the existing solver because checking score bounds
+  first saved no model changes on any of the 83 default MNIST cases that reached Target LP. With
+  screening disabled, eight WK17a images avoided the relaxation, but the saving in end-to-end time
+  did not repeat.
+  [Benchmark report](./benchmarks/reports/2026-11-29-deferred-target-relaxation/README.md) ·
+  [Solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699)
 
 ## Contributing
 
