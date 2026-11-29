@@ -1,11 +1,46 @@
 # Deferring the Target LP relaxation
 
-Target LP checks whether a rival digit can tie or beat the true digit. Its **interval check**
-compares score ranges over all allowed changes to the pixels. For example, if a rival can score at
-most 2 and the true digit always scores at least 3, that rival cannot tie. If the ranges rule out
-every rival, Target LP can finish without solving a linear program (LP).
+## Conclusion
 
-We compared two ways to use that check after the verifier has built its solver model:
+We kept the existing solver. Checking the score ranges before preparing the linear program (LP)
+would save work only on images where that check rules out every rival. None of the 83 images that
+reached Target LP in the default MNIST runs met that condition. With backward screening turned off,
+we could select eight images where the check ruled out every rival. Checking first saved 0.21
+seconds across those eight in one repeat and took 0.11 seconds longer in the next. That saving was
+too small and inconsistent to justify maintaining a separate calculation for bounds before
+relaxation.
+
+## Which ranges does the verifier compute?
+
+1. **Before the backward score-gap passes**, the verifier computes a range for each hidden neuron
+   over all allowed changes to the pixels. It uses these ranges to choose bounding lines for the
+   ReLUs.
+2. **During a backward pass**, it starts with one rival’s score minus the true digit’s score and
+   works back to the pixels. A negative upper bound rules out that rival. The current screen goes
+   straight from the hidden-neuron ranges to these per-rival passes. We also tried comparing
+   separate final-score ranges here in a local prototype. That is a different experiment from the
+   change measured below.
+3. **Inside Target LP**, after model construction, the verifier can bound each final score from the
+   ranges on the model variables. For the zero margin used here, it rules out a rival if the rival’s
+   highest allowed score is strictly below the true digit’s lowest allowed score. Equality leaves a
+   tie open. This is the score-range check whose timing we tested here.
+
+The score-range check needs only arithmetic. Each final score is a bias plus a weighted sum of
+hidden outputs. To bound the score from above, start at the bias and, for each positive weight, use
+the highest allowed hidden output. For each negative weight, use the lowest. Reversing those choices
+gives a lower bound. The verifier can read the required ranges from the model before solving any
+target-margin LP.
+
+For example, suppose a hidden output $h$ ranges from 0 to 2, the rival scores $h$, and the true
+digit scores $h+1$. Their score ranges are $[0,2]$ and $[1,3]$. Comparing the endpoints gives an
+upper bound of $2-1=1$ on the rival’s lead. The rival stays open because the check uses the rival’s
+highest score and the true digit’s lowest score, which occur at different inputs. A backward pass
+starts with the difference $h-(h+1)=-1$ and immediately rules out the rival.
+
+## What the experiment changed
+
+The experiment reordered two operations inside Target LP, after the verifier had already built the
+model.
 
 - **Current solver (relax first).** Prepare the model for an LP by temporarily letting integer
   variables take fractional values. Then check the score ranges. If the ranges settle the image, the
@@ -13,15 +48,6 @@ We compared two ways to use that check after the verifier has built its solver m
 - **Proposed solver (check first).** Check the score ranges first. Prepare the model for an LP only
   if a rival survives.
   [Archived solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699)
-
-We kept the current solver. With default backward screening, 83 images reached Target LP. Each still
-had a rival that needed an LP after the score-range check, so changing the order only postponed
-preparation. To measure how much time skipping preparation could save, we turned off the earlier
-backward screen for both solvers. Target LP still checked the score ranges. Eight WK17a images that
-had previously been settled before model construction now reached Target LP, and the score ranges
-ruled out every rival. Checking first skipped preparation on all eight. Together they took 0.21
-seconds less in the first repeat and 0.11 seconds more in the second. That gave us no repeatable
-saving to justify maintaining the extra calculation for score bounds before relaxation.
 
 | Network | Backward screen | Target-margin LPs | Images | Relax first (s) | Check first (s) | Time change ± repeat spread |
 | ------- | --------------- | ----------------- | -----: | --------------: | --------------: | --------------------------: |
@@ -72,9 +98,11 @@ target-margin LPs. The [selection](selection.csv) gives every timed image and CP
 [untimed traces](probes.csv) give the LP count and the number of times the target-margin routine
 relaxed integrality.
 
-The eight WK17a images that skipped the relaxation with screening disabled show how screening
-changes the sample. With default screening, backward bounds certified all eight before model
-construction in both repeats.
+The eight WK17a cases were MNIST test images **1, 2, 3, 4, 5, 6, 7 and 11** (one-based test-set
+indices), labeled **7, 2, 1, 0, 4, 1, 4 and 0**, respectively. They were the first eight images, in
+index order, for which the score-range check ruled out every rival when backward screening was
+disabled. With screening enabled, backward bounds certified all eight before model construction in
+both repeats.
 [Per-image outcomes](../2026-11-29-public-default/default/WK17a/outcomes-by-repeat.csv)
 
 ### Can an image pass backward screening and still need zero margin LPs?
