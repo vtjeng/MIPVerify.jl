@@ -250,7 +250,8 @@ The output dictionary records whether a numeric incumbent was available in `:Wit
 `:WitnessTargetVerified` records whether an independent network forward pass satisfied the target
 condition. `:WitnessPerturbationVerified` records whether the numeric input satisfied the selected
 perturbation family's input constraints. `:WitnessVerified` is true only when both checks pass for a
-numeric candidate. Available witnesses also have numeric `:PerturbedInputValue`,
+numeric candidate. To read a verified witness, check `:WitnessVerified` and use
+`:PerturbedInputValue`. It contains the checked coordinates, including any repair. Available witnesses also have numeric `:PerturbedInputValue`,
 `:WitnessOutput`, `:WitnessMargin`, and `:WitnessDistance` entries. For supported fixed-budget feasibility
 checks, a verified candidate must also pass the exact box and score checks described below,
 with backward screening enabled or disabled. The ordinary
@@ -262,7 +263,9 @@ and Gurobi to `1e-6`), so a solver can return an incumbent that sits on a constr
 fails verification. Such a result is unresolved, not a solver wrong answer; tighten the solver's
 feasibility tolerance if boundary-tight witnesses must verify. Solver-backed results also have keys
 `:Model, :PerturbationFamily, :TargetIndexes, :SolveStatus, :PrimalStatus, :Perturbation,
-:PerturbedInput, :Output`. `:AdversarialExampleObjective` records the selected search objective.
+:PerturbedInput, :Output`. The JuMP variables retain the raw solver solution, which can differ
+from the checked coordinates after repair. Results settled before model construction have no JuMP variables.
+`:AdversarialExampleObjective` records the selected search objective.
 See the
 [tutorial](https://nbviewer.jupyter.org/github/vtjeng/MIPVerify.jl/blob/master/examples/03_interpreting_the_output_of_find_adversarial_example.ipynb)
 on what individual dictionary entries correspond to.
@@ -336,7 +339,9 @@ check unless they implement `verify_perturbation_witness`.
     (by at least `margin`) than any non-target category. 
 - `collect_stats`: Defaults to `false`. If `true`, records formulation structure, progressive bound
     tightening work, ReLU stability, and main-solver work in the returned dictionary. The
-    statistics keys are absent when a screen or original-input check finishes without building a model.
+    model-specific keys are present only when a model is built. `:ScreenTime` records the elapsed
+    seconds for the pre-solver screen and original-input check, including any setup they require. It is
+    zero when both are skipped.
 """
 function find_adversarial_example(
     nn::NeuralNet,
@@ -403,7 +408,7 @@ function find_adversarial_example(
         )
         # With screening off, compile the point checker only if there is a candidate.
         prepare_before_solve = skip_candidate || try_screen
-        screen_start = collect_stats && try_screen ? time_ns() : nothing
+        screen_start = collect_stats && prepare_before_solve ? time_ns() : nothing
         check = prepare_before_solve ? prepare_check() : nothing
         skip_solve = false
         if skip_candidate

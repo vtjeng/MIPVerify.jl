@@ -140,6 +140,7 @@ end
     stages = compile_stages(network, size(center))
     hidden, _, _ = hidden_bounds(stages, center)
     bounded = bounded_fallback_network(network, hidden)
+    # Check both ends and the center of the radius-0.1 box.
     for pixel in [0.4, 0.5, 0.6]
         @test bounded([pixel]) == network([pixel])
     end
@@ -177,6 +178,7 @@ end
     @test !haskey(original, :Model)
     @test !haskey(original, :SolveStatus)
     @test !haskey(original, :VerificationSource)
+    @test original[:ScreenTime] > 0 # The original input was checked before building a model.
     @test original[:WitnessVerified]
     @test original[:PerturbedInputValue] == [0.5]
     # Identical constant scores attain a tie at the corner.
