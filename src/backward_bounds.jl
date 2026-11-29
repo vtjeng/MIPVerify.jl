@@ -596,9 +596,19 @@ function screen(check::NamedTuple, input)
     (; stages, non_targets, targets, radius, margin) = check
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
+    lo, hi = isempty(hidden) ? (input_lower, input_upper) :
+             (max.(0, last(hidden)[1]), max.(0, last(hidden)[2]))
+    score_lower, score_upper = interval_stage(last(stages), lo, hi)
+    reference_lower = maximum(i -> score_lower[i], non_targets)
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, length(stages[end].bias))
     for target in targets
+        # A target must clear every non-target. Compare with the largest lower bound.
+        interval_upper = nextfloat(score_upper[target] - reference_lower)
+        if isfinite(interval_upper) && interval_upper < margin
+            bounds[target] = interval_upper
+            continue
+        end
         # One impossible comparison excludes the target. Otherwise keep the
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
