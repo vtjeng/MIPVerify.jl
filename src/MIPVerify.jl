@@ -176,25 +176,25 @@ function record_witness!(
 end
 
 function prepare_feasibility_witness_check(nn, input, pp, objective, margin, targets, labels)
-    objective == feasibility && iszero(margin) && pp isa LInfNormBoundedPerturbationFamily ||
-        return nothing
+    objective == feasibility && pp isa LInfNormBoundedPerturbationFamily || return nothing
     non_targets = setdiff(labels, targets)
-    length(non_targets) == 1 || return nothing
     return BackwardBounds.prepare_witness_check(
         nn,
         input,
-        only(non_targets),
+        non_targets,
         targets;
         radius = pp.norm_bound,
+        margin,
     )
 end
 
 # A screen-only feasibility result has a mathematical termination status but no optimizer or
 # JuMP model. Keep the original-input shortcut distinguishable by leaving its status absent.
 function screen_feasibility!(d, nn, input, pp, norm_order, check)
-    screen = BackwardBounds.screen(nn, check, input)
+    screen = BackwardBounds.screen(check, input)
     isnothing(screen) && return nothing
-    if maximum(screen.bounds) < 0
+    margin = check.margin
+    if maximum(screen.bounds) < margin
         d[:VerificationSource] = :backward_bound
         d[:SolveStatus] = MathOptInterface.INFEASIBLE
         d[:PrimalStatus] = MathOptInterface.NO_SOLUTION
@@ -202,7 +202,7 @@ function screen_feasibility!(d, nn, input, pp, norm_order, check)
     else
         checked = BackwardBounds.search_checked_witness(screen, input)
         isnothing(checked) && return screen
-        record_witness!(d, nn, input, checked.witness, pp, 0.0)
+        record_witness!(d, nn, input, checked.witness, pp, margin)
         if !d[:WitnessVerified]
             record_no_witness!(d)
             return screen
@@ -275,7 +275,7 @@ on what individual dictionary entries correspond to.
 then `d[:PerturbedInputValue]` belongs to `pp` around `input`, and
 `y[j] - y[i] ≥ margin` within the documented comparison tolerance for some
 `j ∈ target_selection` and for all `i ∉ target_selection`. These claims are checked numerically;
-for supported zero-margin, single-non-target feasibility checks, every witness must also lie
+for supported fixed-budget feasibility checks, every witness must also lie
 inside the exact Float64 pixel budget and satisfy the score inequality on the actual network. The verifier
 uses outward-rounded score intervals and evaluates ambiguous comparisons with exact rational
 arithmetic. If exact arithmetic confirms a corner but the network’s numeric forward pass misses
@@ -310,19 +310,21 @@ check unless they implement `verify_perturbation_witness`.
     upper bounds on each target logit minus the non-target logit to eliminate impossible targets.
     Other target selections and the `worst` objective use interval bounds without this screening.
   - `mip` solves the full `mip` formulation.
-- `backward_screen`: Defaults to `true`. For zero-margin `feasibility` with `target_lp`,
-    a finite Float64 L-infinity pixel budget, and one non-target class, the verifier first bounds
-    each target's score minus the non-target score when the original prediction is that non-target class. It supports Float64 pixels in [0, 1] and sequential
-    Conv2d or Linear layers alternating with ReLUs. On these networks it can return a
-    certificate or a checked corner or gradient-search witness before building a
-    model. These results record `:VerificationSource` (`:backward_bound`, `:corner`, or `:pgd`),
-    `:SolveStatus`, and zero `:SolveTime`. Open cases use Target LP and the requested MIP solver
-    with the intersection of the backward and JuMP interval bounds. The exact witness checks
-    above also apply with screening off. Other objectives and unsupported networks follow
-    the usual solver path. Hidden-layer tightening can make two backward passes per neuron.
-    On wide networks this work can be substantial. Solver time limits apply only to optimizer calls.
-    With `collect_stats=true`, `:ScreenTime` records pre-solver screening time in seconds.
-    Set `backward_screen=false` to skip the pre-solver screen and search.
+- `backward_screen`: Defaults to `true`. For fixed-budget `feasibility`, first try backward bounds
+    and checked candidate inputs, with any `tightening_algorithm`. The screen supports sequential
+    Conv2d/Linear and ReLU networks, Float64 pixels in [0, 1], a finite Float64 L-infinity budget, and
+    finite integer, rational or floating-point margins. It tests each target against the non-target
+    classes. If the original prediction is already a target and `solve_if_predicted_in_targeted=true`
+    (the default), the verifier skips screening and builds the solver model. A checked witness meets the requested margin against every non-target on one input.
+    When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,
+    or `:pgd`, with a `:SolveStatus` and zero `:SolveTime`. Otherwise the JuMP model uses the
+    screen’s hidden bounds and compares the surviving targets against the original non-targets.
+    Requested LP or MIP tightening refines the ranges that still cross
+    zero. Per-layer overrides select the tightening method. Set `backward_screen=false` to skip
+    the pre-solver bounds and search. Hidden-layer tightening can take two backward passes per neuron.
+    Solver time limits apply to optimizer calls. With `collect_stats=true`, `:ScreenTime` records
+    seconds spent on pre-solver screening. Solver time limits also exclude post-solve witness repair. Both settings check and repair solver candidates against
+    the same pixel budget and score margin. Other objectives and unsupported networks use the solver formulation.
 - `tightening_options`: Solver-specific options passed to optimizer when used to determine upper
     and lower bounds for input to nonlinear units. Note that these are only used if the
     `tightening_algorithm` is `lp`, `mip`, or `target_lp` (no solver is used when `interval_arithmetic` is used
@@ -332,9 +334,9 @@ check unless they implement `verify_perturbation_witness`.
     unperturbed `input` can be determined efficiently. If the predicted index is one of the indexes
     in `target_selection`, we can skip the relatively costly process of building the model for the
     MIP problem since we already have an "adversarial example" --- namely, the input itself. We
-    skip only when that input also passes the perturbation-family check. We continue building the
-    model and solve the (trivial) MIP problem if `solve_if_predicted_in_targeted` is `true`, the
-    requested margin is not met, or perturbation-family membership cannot be verified.
+    skip only when that input also passes the perturbation-family check. When the original input does not settle the call, eligible
+    fixed-budget feasibility checks try backward screening before building a solver model.
+    Setting this option to `true` requests a solve if the prediction is already in the target set.
 - `margin`: Defaults to `0.0`. If specified, the target category must have logits strictly larger
     (by at least `margin`) than any non-target category. 
 - `collect_stats`: Defaults to `false`. If `true`, records formulation structure, progressive bound
@@ -394,8 +396,7 @@ function find_adversarial_example(
             original_input_is_witness
         try_screen =
             backward_screen &&
-            !(predicted_index in d[:TargetIndexes]) &&
-            tightening_algorithm == target_lp &&
+            (!solve_if_predicted_in_targeted || !(predicted_index in d[:TargetIndexes])) &&
             adversarial_example_objective == feasibility
         prepare_check() = prepare_feasibility_witness_check(
             nn,
@@ -421,7 +422,7 @@ function find_adversarial_example(
             skip_solve || record_no_witness!(d)
         end
         screen =
-            try_screen && !isnothing(check) ?
+            !skip_solve && try_screen && !isnothing(check) ?
             screen_feasibility!(d, nn, input, pp, norm_order, check) : nothing
         if collect_stats
             d[:ScreenTime] = isnothing(screen_start) ? 0.0 : elapsed_seconds(screen_start)
@@ -431,7 +432,8 @@ function find_adversarial_example(
         elseif !haskey(d, :SolveStatus)
             formulation_start = time_ns()
             model_network =
-                isnothing(screen) ? nn : BackwardBounds.bounded_fallback_network(nn, screen.hidden)
+                isnothing(screen) ? nn :
+                BackwardBounds.bounded_fallback_network(nn, screen.hidden, tightening_algorithm)
             merge!(
                 d,
                 get_model(
@@ -452,7 +454,10 @@ function find_adversarial_example(
             if adversarial_example_objective == feasibility
                 # A feasibility objective is solver-independent. Once a feasible point is found,
                 # there is no remaining optimality gap to close.
-                set_max_indexes(m, d[:Output], d[:TargetIndexes], margin = margin)
+                remaining_targets =
+                    isnothing(screen) ? d[:TargetIndexes] :
+                    filter(i -> screen.bounds[i] >= margin, screen.targets)
+                set_max_indexes(m, d[:Output], d[:TargetIndexes]; margin, remaining_targets)
                 JuMP.set_objective_sense(m, MathOptInterface.FEASIBILITY_SENSE)
             elseif adversarial_example_objective == closest
                 set_max_indexes(m, d[:Output], d[:TargetIndexes], margin = margin)
@@ -510,7 +515,11 @@ function find_adversarial_example(
                 end
                 checked =
                     isnothing(check) ? nothing :
-                    BackwardBounds.repair_witness(check, input, perturbed_input)
+                    BackwardBounds.repair_witness(
+                        (; check..., targets = remaining_targets),
+                        input,
+                        perturbed_input,
+                    )
                 if !isnothing(checked)
                     perturbed_input = checked.witness
                 end
@@ -531,10 +540,11 @@ function find_adversarial_example(
                             BackwardBounds.check_witness(
                                 check.stages,
                                 point,
-                                check.true_label,
+                                check.non_targets,
                                 point,
                                 point;
                                 check.targets,
+                                check.margin,
                                 check.exact_stages,
                             ) != "invalid"
                     end

@@ -8,26 +8,40 @@ expected performance on the test set. This can be done using [`frac_correct`](@r
 
 ## Fixed-budget verification
 
-For a feasibility check against all rivals of one class, pass
-`adversarial_example_objective=MIPVerify.feasibility` and
-`pp=MIPVerify.LInfNormBoundedPerturbationFamily(radius)`. Backward score-gap screening is enabled by
-default for zero-margin checks on supported sequential networks with Float64 pixels in [0, 1] when
-the original prediction is the sole non-target class and the caller uses `target_lp` tightening (the
-default). The verifier can rule out every rival or find a checked input before it builds a JuMP
-model. In those cases the result records `:VerificationSource` and `:SolveStatus`. For example,
-`:backward_bound` and `INFEASIBLE` mean the upper bound for each rival was strictly negative
-throughout the pixel box.
+For a feasibility check, pass `adversarial_example_objective=MIPVerify.feasibility` and
+`pp=MIPVerify.LInfNormBoundedPerturbationFamily(radius)`. On supported sequential networks with
+Float64 pixels in [0, 1], the verifier tries backward score-gap bounds before constructing a JuMP
+model. This screen runs with any solver tightening setting, including `tightening_algorithm=lp`. It
+propagates pixel intervals forward. At each hidden layer after the first, it bounds each neuron’s
+input from above and below by working back to the pixels. For an earlier ReLU whose input range
+crosses zero, the backward calculation uses the upper secant or an adaptive lower line (zero or the
+input itself), according to the coefficient’s sign. The verifier keeps the tighter endpoints and
+applies ReLU to each endpoint to get the output range for the next layer. It skips further work on a
+neuron once its upper bound proves its output is always zero. On wide layers, computing both
+endpoints can take substantial time before model construction. The solver’s time limits apply to
+optimizer calls. With `collect_stats=true`, the result records the pre-solver screening time in
+seconds as `:ScreenTime`.
 
-If the screen leaves the answer open, the verifier passes the hidden-neuron bounds to Target LP and
-the caller’s MIP solver. Both settings check the exact pixel budget and target score on supported
-zero-margin feasibility problems with one non-target class. If a solver candidate narrowly misses,
-the verifier clips it to the budget and tries nearby points. If local repair stalls, projected
-gradient search retries from the clipped point and fresh starts inside the box. Only a checked point
-counts as a witness. With `backward_screen=false`, the verifier skips the backward bounds and
-pre-solver search. Wide hidden layers can require two backward passes per neuron. Solver time limits
-do not limit this preprocessing. With `collect_stats=true`, `:ScreenTime` reports its elapsed
-seconds. A time limit can still leave the answer unresolved. The default optimization objective is
-`closest`, which still solves for the minimum perturbation distance.
+A target must score at least `margin` above **every** non-target class on the same input. For
+`margin=0`, a tie suffices. An upper bound below the margin against any one non-target eliminates
+that target. If every target is eliminated, the result records `:backward_bound` and `INFEASIBLE`. A
+checked input meeting the margin is a witness. A corner or gradient-search witness records `:corner`
+or `:pgd`. Each of these results has a `:SolveStatus` and zero `:SolveTime`.
+
+If the check stays open, the solver considers only the surviving targets and compares them with the
+original non-target classes. The result’s `:TargetIndexes` records the caller’s selection. The
+verifier builds the target constraint from the survivors. When several targets survive and there is
+one non-target, `target_lp` first uses an LP to check each surviving score gap. An unresolved image
+still goes to the final MIP solver. MIPVerify builds that model using the chosen tightening
+algorithm and per-layer overrides. Each ReLU starts with the input range established by the backward
+screen. An input range entirely above or below zero fixes the ReLU’s behavior. With `lp` or `mip`
+tightening, the solver tightens ranges that still cross zero. MIP tightening tries the LP relaxation
+first. A time limit can leave the answer unresolved. Pass `backward_screen=false` to use the solver
+formulation directly. With either setting the verifier checks the exact pixel budget and the
+requested score margin on supported networks. If a candidate narrowly misses, it clips the
+coordinates to the budget and tries nearby points. If those steps fail, projected gradient search
+tries the clipped solver point and reproducible starting points inside the box. The default
+objective, `closest`, still minimizes perturbation distance.
 
 ## Index
 

@@ -109,18 +109,21 @@ In `benchmark_tightening.csv`, `status_counts` and `skip_counts` contain sorted 
 `name=count` pairs. Dedicated columns cover optimal and time-limit statuses and each progressive
 skip reason.
 
-`benchmark_schema_version` identifies the timing and output schema. Schema 7 records the backward
-screen setting, screen outcome counts, verification source and termination evidence separately from
-the solver status. Schema 6 records the adversarial-example objective by name. Schema 5 splits
-witness verification into target and perturbation checks. Schema 4 added verified-witness fields and
-solution- and objective-limit status counts. Schema 3 recorded LP and MIP stages separately when
-progressive MIP tightening is requested. `semantic_outcome_schema_version` identifies the
-outcome-counting rules. Semantic schema 4 requires both the numeric target check and
-perturbation-family membership check before counting an adversarial example. Semantic schema 3 first
-required a verified target witness and recorded failed verification separately. Semantic schema 2
-added already-misclassified skipped inputs to the adversarial count. Comparison tooling rejects runs
-with different schema versions, objectives, or effective backward-screen settings. Metrics without
-objective metadata predate feasibility benchmarking and use `closest`.
+`benchmark_schema_version` identifies the timing and output schema. Schema 8 extends backward
+screening to feasibility runs with any tightening algorithm and records backward sign skips per
+sample and per tightening group. Schema 7 applied screening only with `target_lp` and recorded the
+backward screen setting, screen outcome counts, verification source and termination evidence
+separately from the solver status. Schema 6 records the adversarial-example objective by name.
+Schema 5 splits witness verification into target and perturbation checks. Schema 4 added
+verified-witness fields and solution- and objective-limit status counts. Schema 3 recorded LP and
+MIP stages separately when progressive MIP tightening is requested.
+`semantic_outcome_schema_version` identifies the outcome-counting rules. Semantic schema 4 requires
+both the numeric target check and perturbation-family membership check before counting an
+adversarial example. Semantic schema 3 first required a verified target witness and recorded failed
+verification separately. Semantic schema 2 added already-misclassified skipped inputs to the
+adversarial count. Comparison tooling rejects runs with different schema versions, objectives, or
+effective backward-screen settings. Metrics without objective metadata predate feasibility
+benchmarking and use `closest`.
 
 ## Nightly Benchmark Workflow
 
@@ -315,8 +318,9 @@ Target LP, then traces the measured WK17a and RSL18a results. The page loads its
 and data from the same directory and needs no build step.
 
 The public `find_adversarial_example` API enables backward score-gap screening by default for
-zero-margin feasibility checks with Target LP and a bounded L-infinity pixel box. It first computes
-an affine upper bound on each rival's score minus the true score. Positive coefficients use an upper
+feasibility checks on supported networks with a bounded L-infinity pixel box, before the chosen
+solver tightening. The measured benchmark uses zero margin and Target LP. It first computes an
+affine upper bound on each rival's score minus the true score. Positive coefficients use an upper
 ReLU line. Negative coefficients use an adaptive lower line. It checks the maximizing pixel corner
 for each open rival and then tries targeted projected gradient descent (PGD). Cases still open reach
 Target LP and the MIP solver with the computed hidden-neuron bounds.

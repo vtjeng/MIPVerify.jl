@@ -58,6 +58,7 @@ function main()
         benchmark_backward_screen(metrics) &&
         objective == "feasibility" &&
         (
+            benchmark_schema_version(metrics) >= 8 ||
             !(:tightening_algorithm in propertynames(metrics)) ||
             metrics[1, :tightening_algorithm] == "target_lp"
         )

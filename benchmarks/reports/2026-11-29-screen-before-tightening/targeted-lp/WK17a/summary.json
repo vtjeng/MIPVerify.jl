@@ -1,0 +1,75 @@
+{
+  "network": "WK17a",
+  "mode": "targeted",
+  "images": 8,
+  "repeats": 2,
+  "revisions": [
+    "6173e6c2266def4fb25177f715da673074caeacb",
+    "0569cbb1891cb4e185c8c440e7ed9caed22a3a50"
+  ],
+  "labels": [
+    "#327",
+    "#335"
+  ],
+  "elapsed_seconds_by_repeat": {
+    "baseline": [
+      6.03621133,
+      6.687862552
+    ],
+    "candidate": [
+      2.967755023,
+      2.338081488
+    ]
+  },
+  "mean_total_seconds": [
+    6.362036941,
+    2.6529182555000004
+  ],
+  "reduction_pct": 58.30080397044962,
+  "noise_pp": 23.73512767287753,
+  "median_ratio": 0.18255412499731521,
+  "outcomes": [
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 8
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 8
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 8
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 8
+    }
+  ],
+  "largest_savings": [
+    7,
+    5,
+    8,
+    2,
+    6
+  ],
+  "largest_regressions": [
+    3,
+    1,
+    4,
+    6,
+    2
+  ]
+}
