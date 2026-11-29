@@ -101,7 +101,6 @@ function replay(network_name, source, destination; targeted = false, require_ver
                     exact_witness_valid = valid,
                 ),
             )
-            CSV.write(joinpath(destination, "witness-replay.csv"), audited)
             println(
                 network_name,
                 " ",
@@ -115,6 +114,10 @@ function replay(network_name, source, destination; targeted = false, require_ver
             )
             flush(stdout)
         end
+    end
+    # Open the file even for an empty table so earlier witness rows are replaced.
+    open(joinpath(destination, "witness-replay.csv"), "w") do output
+        CSV.write(output, audited)
     end
     routes = [
         (;

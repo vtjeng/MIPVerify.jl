@@ -19,6 +19,9 @@ include(joinpath(@__DIR__, "..", "WitnessReplay.jl"))
         end
 
         WitnessReplay.replay("WK17a", runs, audit)
+        replay_path = joinpath(audit, "witness-replay.csv")
+        @test isfile(replay_path)
+        @test isempty(CSV.File(replay_path))
         row = only(CSV.File(joinpath(audit, "witness-summary.csv")))
         @test row.method == "baseline"
         @test row.observations == 2
@@ -28,5 +31,10 @@ include(joinpath(@__DIR__, "..", "WitnessReplay.jl"))
               row.exact_invalid_witnesses ==
               row.unique_coordinates_replayed ==
               0
+
+        # Reusing an audit directory must remove rows from an earlier witness cohort.
+        CSV.write(replay_path, [(; sample_index = 1)])
+        WitnessReplay.replay("WK17a", runs, audit)
+        @test isempty(CSV.File(replay_path))
     end
 end
