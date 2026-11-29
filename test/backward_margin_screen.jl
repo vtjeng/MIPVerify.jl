@@ -648,6 +648,15 @@ end
     margin = 1/16
     net =
         MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, bias])], "two references")
+    check = MIPVerify.BackwardBounds.prepare_witness_check(
+        net,
+        [0.0],
+        [1, 3],
+        [2];
+        radius = 0.1,
+        margin,
+    )
+    @test MIPVerify.BackwardBounds.check_witness(check, [0.0], [0.0]) == "invalid"
     for backward_screen in (false, true)
         r = screened_test_result(
             net,

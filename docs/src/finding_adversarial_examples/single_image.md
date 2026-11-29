@@ -29,16 +29,16 @@ checked input meeting the margin is a witness. A corner or gradient-search witne
 or `:pgd`. Each of these results has a `:SolveStatus` and zero `:SolveTime`.
 
 If the check stays open, the solver considers only the surviving targets and compares them with the
-original non-target classes. The result’s `:TargetIndexes` records the caller’s selection. With
-`interval_arithmetic`, the verifier builds the target constraints directly from those survivors. An
-unresolved image still goes to the final MIP solver. MIPVerify builds that model using the chosen
-tightening algorithm and per-layer overrides. Each ReLU starts with the input range established by
-the backward screen. An input range entirely above or below zero fixes the ReLU’s behavior. With
-`lp` or `mip` tightening, the solver tightens ranges that still cross zero. MIP tightening tries the
-LP relaxation first. For a multi-target request with one non-target, `target_lp` checks only the
-surviving score gaps. A time limit can leave the answer unresolved. Pass `backward_screen=false` to
-use the solver formulation directly. With either setting the verifier checks the exact pixel budget
-and the requested score margin on supported networks. If a candidate narrowly misses, it clips the
+original non-target classes. The result’s `:TargetIndexes` records the caller’s selection. The
+verifier builds the target constraint from the survivors. When several targets survive and there is
+one non-target, `target_lp` first uses an LP to check each surviving score gap. An unresolved image
+still goes to the final MIP solver. MIPVerify builds that model using the chosen tightening
+algorithm and per-layer overrides. Each ReLU starts with the input range established by the backward
+screen. An input range entirely above or below zero fixes the ReLU’s behavior. With `lp` or `mip`
+tightening, the solver tightens ranges that still cross zero. MIP tightening tries the LP relaxation
+first. A time limit can leave the answer unresolved. Pass `backward_screen=false` to use the solver
+formulation directly. With either setting the verifier checks the exact pixel budget and the
+requested score margin on supported networks. If a candidate narrowly misses, it clips the
 coordinates to the budget and tries nearby points. If those steps fail, projected gradient search
 tries the clipped solver point and reproducible starting points inside the box. The default
 objective, `closest`, still minimizes perturbation distance.

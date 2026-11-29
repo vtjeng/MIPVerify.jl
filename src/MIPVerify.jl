@@ -314,7 +314,8 @@ check unless they implement `verify_perturbation_witness`.
     and checked candidate inputs, with any `tightening_algorithm`. The screen supports sequential
     Conv2d/Linear and ReLU networks, Float64 pixels in [0, 1], a finite Float64 L-infinity budget, and
     finite integer, rational or floating-point margins. It tests each target against the non-target
-    classes. A checked witness meets the requested margin against every non-target on one input.
+    classes. If the original prediction is already a target and `solve_if_predicted_in_targeted=true`
+    (the default), the verifier skips screening and builds the solver model. A checked witness meets the requested margin against every non-target on one input.
     When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,
     or `:pgd`, with a `:SolveStatus` and zero `:SolveTime`. Otherwise the JuMP model uses the
     screen’s hidden bounds and compares the surviving targets against the original non-targets.
