@@ -81,8 +81,10 @@ function validate_instrumentation(stats::MIPVerify.VerificationStats)
     return nothing
 end
 
+const NO_SOLVER_STATUS = "NO_SOLVER"
+
 # Single source of truth for the per-sample instrumentation columns. Samples without a
-# model get all-missing fields; `collect_instrumentation_fields` asserts against this list
+# model record zero main-solve wall time and zero bound solver calls. Other model fields are missing; `collect_instrumentation_fields` asserts against this list
 # so the two row shapes cannot drift apart (mismatched keys would only fail at
 # `DataFrame(sample_rows)`, after the whole benchmark has run).
 const INSTRUMENTATION_COLUMNS = (
@@ -188,10 +190,9 @@ end
 # from an actual optimizer status in the benchmark CSV.
 function benchmark_result_fields(d::Dict)
     solver_backed = haskey(d, :Model)
-    screened =
-        !solver_backed && get(d, :VerificationSource, :none) in (:backward_bound, :corner, :pgd)
+    screened = !solver_backed && haskey(d, :SolveStatus)
     verification_status = string(get(d, :SolveStatus, "SKIPPED_PREDICTED_IN_TARGETED"))
-    status = screened ? "NO_SOLVER" : verification_status
+    status = screened ? NO_SOLVER_STATUS : verification_status
     source = string(get(d, :VerificationSource, solver_backed ? :mip : :predicted_input))
     if solver_backed
         objective_value = try
@@ -461,6 +462,8 @@ function main()
                     witness_margin = witness_margin,
                     witness_output = witness_output,
                     perturbed_input_value = perturbed_input_value,
+                    screen_time_seconds = d[:ScreenTime],
+                    tightening_approach = get(d, :TighteningApproach, missing),
                     total_time_seconds = Float64(d[:TotalTime]),
                     solve_time_seconds = Float64(get(d, :SolveTime, 0.0)),
                 ),
@@ -549,14 +552,14 @@ function main()
         num_screen_certified = [
             count(
                 row ->
-                    row.solve_status == "NO_SOLVER" &&
+                    row.solve_status == NO_SOLVER_STATUS &&
                     row.semantic_outcome == "certified_no_adversarial_example",
                 eachrow(per_sample),
             ),
         ],
         num_screen_witness = [
             count(
-                row -> row.solve_status == "NO_SOLVER" && row.witness_verified,
+                row -> row.solve_status == NO_SOLVER_STATUS && row.witness_verified,
                 eachrow(per_sample),
             ),
         ],

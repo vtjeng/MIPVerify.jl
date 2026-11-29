@@ -72,24 +72,37 @@ function main()
         )
     end
 
-    print_distribution(
-        "total_time",
-        Float64.(base.total_time_seconds),
-        Float64.(cand.total_time_seconds),
-    )
-    print_distribution(
-        "solve_time",
-        Float64.(base.solve_time_seconds),
-        Float64.(cand.solve_time_seconds),
-    )
-    print_distribution(
-        "build_and_tightening_time",
-        Float64.(base.total_time_seconds .- base.solve_time_seconds),
-        Float64.(cand.total_time_seconds .- cand.solve_time_seconds),
-    )
-
+    for frame in (base, cand)
+        if !(:verification_status in propertynames(frame))
+            frame.verification_status = frame.solve_status
+        end
+        frame.built_model = if :verification_source in propertynames(frame)
+            frame.verification_source .== "mip"
+        else
+            map(s -> !(s in ("SKIPPED_PREDICTED_IN_TARGETED", "NO_SOLVER")), frame.solve_status)
+        end
+    end
     joined = innerjoin(base, cand; on = :sample_index, renamecols = "_baseline" => "_candidate")
     println("samples_joined,$(nrow(joined))")
+    models = joined[joined.built_model_baseline .& joined.built_model_candidate, :]
+    println("samples_with_both_models,$(nrow(models))")
+    if !isempty(models)
+        print_distribution(
+            "total_time",
+            Float64.(models.total_time_seconds_baseline),
+            Float64.(models.total_time_seconds_candidate),
+        )
+        print_distribution(
+            "solve_time",
+            Float64.(models.solve_time_seconds_baseline),
+            Float64.(models.solve_time_seconds_candidate),
+        )
+        print_distribution(
+            "build_and_tightening_time",
+            Float64.(models.total_time_seconds_baseline .- models.solve_time_seconds_baseline),
+            Float64.(models.total_time_seconds_candidate .- models.solve_time_seconds_candidate),
+        )
+    end
 
     outcome_changed =
         filter(r -> r.semantic_outcome_baseline != r.semantic_outcome_candidate, joined)
@@ -101,12 +114,13 @@ function main()
         )
     end
 
-    status_changed = filter(r -> r.solve_status_baseline != r.solve_status_candidate, joined)
-    println("solve_status_changes,$(nrow(status_changed))")
+    status_changed =
+        filter(r -> r.verification_status_baseline != r.verification_status_candidate, joined)
+    println("verification_status_changes,$(nrow(status_changed))")
     for r in eachrow(first(status_changed, 20))
         println(
             "  sample $(r.sample_index): " *
-            "$(r.solve_status_baseline) -> $(r.solve_status_candidate)",
+            "$(r.verification_status_baseline) -> $(r.verification_status_candidate)",
         )
     end
 
