@@ -1210,6 +1210,18 @@ function get_vars_for_max_index(
     return (maximum_target_var, nontarget_vars)
 end
 
+# Before JuMP relaxes the model, a binary's [0, 1] limits may be implicit.
+# Use the same variable domains as the LP certificate and round outward.
+function target_margin_interval_upper(gap::JuMP.AffExpr)
+    enclosure = IntervalArithmetic.interval(JuMP.constant(gap))
+    for (coefficient, variable) in JuMP.linear_terms(gap)
+        domain = variable_interval_or_nothing(variable)
+        isnothing(domain) && return Inf
+        enclosure += IntervalArithmetic.interval(coefficient) * domain
+    end
+    return upper_bound(enclosure)
+end
+
 # With one non-target, a rival can win only if its individual margin can reach
 # the threshold. Relaxing the network gives an upper bound for each such margin.
 function constrain_target_margins!(model, xs, target_indexes, reference_index, margin)
@@ -1220,19 +1232,30 @@ function constrain_target_margins!(model, xs, target_indexes, reference_index, m
     ref_var =
         @variable(model, lower_bound = lower_bound(reference), upper_bound = upper_bound(reference))
     @constraint(model, ref_var == reference)
-    remaining = relax_integrality_context(model, true) do _
-        filter(target_indexes) do i
-            bound = tight_bound(
-                xs[i] - ref_var,
-                lp,
-                upper_bound_type,
-                margin;
-                integrality_is_relaxed = true,
-                cutoff_reached = (<),
-            )
-            return !(bound < margin) # A tie is feasible.
+    stats = get_verification_stats(model)
+    gaps = [xs[i] - ref_var for i in target_indexes]
+    upper = target_margin_interval_upper.(gaps)
+    open = filter(eachindex(gaps)) do j
+        # A gap contains the newly created reference variable even for a constant
+        # rival. Only a strict interval cutoff can skip its LP; a tie is feasible.
+        !record_interval_skip!(stats, lp, "upper", false, upper[j] < margin)
+    end
+    if !isempty(open)
+        relax_integrality_context(model, true) do _
+            filter!(open) do j
+                bound = optimization_bound(
+                    gaps[j],
+                    lp,
+                    upper_bound_type,
+                    upper[j],
+                    stats;
+                    integrality_is_relaxed = true,
+                )
+                return !(bound < margin)
+            end
         end
     end
+    remaining = target_indexes[open]
     if isempty(remaining)
         # Every disjunct has a certificate. Encode the empty disjunction.
         @constraint(model, 0 * ref_var >= 1)

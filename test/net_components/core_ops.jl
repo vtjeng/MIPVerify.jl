@@ -601,6 +601,20 @@ TestHelpers.@timed_testset "core_ops.jl" begin
 
     @testset "set_max_indexes" begin
         @testset "target LP certificates and ties" begin
+            # Both binary logits are strictly below the constant reference. A
+            # semicontinuous variable elsewhere in the model makes an unnecessary
+            # JuMP integrality relaxation observable: JuMP cannot relax it.
+            m = Model()
+            x = @variable(m, binary = true)
+            @variable(m, z in Semicontinuous(1.0, 2.0))
+            stats = MIPVerify.VerificationStats()
+            m.ext[:MIPVerify] = MIPVerify.MIPVerifyExt(MIPVerify.target_lp, stats)
+            set_max_indexes(m, [zero(AffExpr) + 2, x + 0, 1 - x], [2, 3])
+            upper = stats.bound_tightening[(0, "lp", "upper")]
+            @test upper.solver_call_count == 0
+            @test upper.skip_counts[MIPVerify.SKIP_INTERVAL_PROVES_CUTOFF] == 2
+            @test is_binary(x)
+
             # Both rival logits share the reference's input. The first is always
             # one below it and the second ties it, even though their ranges overlap.
             for (margin, status) in [(0.0, MOI.OPTIMAL), (0.25, MOI.INFEASIBLE)]
