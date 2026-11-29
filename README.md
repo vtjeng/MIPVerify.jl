@@ -20,7 +20,7 @@ example, can small changes to the pixels make a classifier read a handwritten 9 
   </tr></thead>
   <tbody>
     <tr>
-      <td width="50%" align="center"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/walkthrough/"><img src="docs/src/walkthrough/readme-funnel.svg" width="380" alt="Of 2,000 WK17a test images, 1,951 reach score bounding, 107 reach candidate testing, and 34 reach the solver."></a></td>
+      <td width="50%" align="center"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/walkthrough/"><img src="docs/src/walkthrough/readme-funnel.png" width="380" alt="Of 2,000 WK17a test images, 1,951 reach score bounding, 107 reach candidate testing, and 34 reach the solver."></a></td>
       <td width="50%" align="center"><a href="https://vtjeng.github.io/MIPVerify.jl/dev/benchmarks/?interval=90&amp;fixed=0"><img src="https://raw.githubusercontent.com/vtjeng/MIPVerify.jl/benchmark-results/nightly-runtime.png" width="380" alt="Nightly WK17a verification time in minutes over the latest 90 days."></a></td>
     </tr>
     <tr>

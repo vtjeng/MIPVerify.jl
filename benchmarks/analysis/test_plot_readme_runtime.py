@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from plot_readme_runtime import runtime_chart
+from plot_readme_previews import runtime_chart
 
 
 class TestRuntimeChart(unittest.TestCase):

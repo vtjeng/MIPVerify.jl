@@ -140,7 +140,7 @@ jobs:
           cp -R "${RUN_DIR}" "/tmp/publish/runs/${DATE}/"
           cp /tmp/benchmark-results/tracking.csv /tmp/publish/tracking.csv
           python3 benchmarks/analysis/build_dashboard_data.py /tmp/benchmark-results /tmp/publish/daily.json
-          uv run --project benchmarks/analysis --frozen python benchmarks/analysis/plot_readme_runtime.py \
+          uv run --project benchmarks/analysis --frozen python benchmarks/analysis/plot_readme_previews.py runtime \
             /tmp/publish/daily.json /tmp/publish/nightly-runtime.png
 
           echo "date=${DATE}" >> "$GITHUB_OUTPUT"
