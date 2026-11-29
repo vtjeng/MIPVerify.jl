@@ -1,0 +1,243 @@
+{
+  "network": "WK17a",
+  "mode": "default",
+  "images": 2000,
+  "repeats": 2,
+  "revisions": [
+    "6173e6c2266def4fb25177f715da673074caeacb",
+    "f2f02c072abb24c49cee5514787657d52f2792c1"
+  ],
+  "labels": [
+    "#327",
+    "#336"
+  ],
+  "elapsed_seconds_by_repeat": {
+    "baseline": [
+      695.598151056,
+      1213.399510408
+    ],
+    "candidate": [
+      496.029603322,
+      830.47920368
+    ]
+  },
+  "mean_total_seconds": [
+    954.4988307320001,
+    663.2544035010001
+  ],
+  "reduction_pct": 30.512811315614307,
+  "noise_pp": 54.24850640779737,
+  "median_ratio": 0.6245371902587024,
+  "outcomes": [
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 28
+    },
+    {
+      "arm": "baseline",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 2
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 28
+    },
+    {
+      "arm": "baseline",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 2
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 29
+    },
+    {
+      "arm": "candidate",
+      "repeat": 1,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 1
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "corner",
+      "images": 68
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "mip",
+      "images": 4
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "pgd",
+      "images": 5
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "adversarial_example_found_or_best_known",
+      "source": "predicted_input",
+      "images": 49
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "backward_bound",
+      "images": 1844
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "certified_no_adversarial_example",
+      "source": "mip",
+      "images": 28
+    },
+    {
+      "arm": "candidate",
+      "repeat": 2,
+      "outcome": "time_limit_unresolved",
+      "source": "mip",
+      "images": 2
+    }
+  ],
+  "largest_savings": [
+    1572,
+    212,
+    1193,
+    480,
+    1396
+  ],
+  "largest_regressions": [
+    551,
+    407,
+    1247,
+    63,
+    259
+  ]
+}

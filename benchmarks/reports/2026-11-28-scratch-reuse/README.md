@@ -1,5 +1,8 @@
 # Reuse scratch arrays for hidden-neuron bounds
 
+For the final paired run on the reviewed code, see the
+[November 29 report](../2026-11-29-scratch-reuse/README.md).
+
 The verifier can make two backward passes per hidden neuron, one for each end of its input range.
 The candidate reuses the coefficient arrays across these calculations. This comparison isolates the
 change from the rest of #327.
