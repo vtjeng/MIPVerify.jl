@@ -662,29 +662,44 @@ end
     end
 end
 
-@testset "A solver-point repair can leave an inactive ReLU" begin
-    # Below 1/2 the target's gradient is zero. A restart above the kink can
-    # clear the required 1/32 lead over both constant non-target scores.
-    net = MIPVerify.Sequential(
-        [
-            MIPVerify.Linear(ones(1, 1), [-0.5]),
-            MIPVerify.ReLU(),
-            MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, 0.0]),
-        ],
-        "inactive target",
-    )
-    input = [0.5]
+@testset "Projected gradient repair from the solver point" begin
+    # The local steps together move less than 0.022. Starting at zero, only
+    # continued ascent can clear the required 1/16 lead over both non-targets.
+    net = MIPVerify.Sequential([MIPVerify.Linear([0.0 1.0 0.0], [-1.0, 0.0, 0.0])], "linear target")
+    input = [0.0]
     check = MIPVerify.BackwardBounds.prepare_witness_check(
-        net,
-        input,
-        [1, 3],
-        [2];
-        radius = 0.125,
-        margin = 1/32,
+        net, input, [1, 3], [2]; radius = 0.125, margin = 1/16,
     )
-    checked = repair_witness(check, input, [0.49])
+    checked = repair_witness(check, input, input)
     @test !isnothing(checked)
     if !isnothing(checked)
-        @test 0.5 + 1/32 <= only(checked.witness) <= 0.625
+        @test 1/16 <= only(checked.witness) <= 0.125
+    end
+end
+
+@testset "Public LP and MIP fallback with screened ReLU bounds" begin
+    # With t = x - 1/2, A = ReLU(t) and B = ReLU(-t), A+B stays below 0.1.
+    # Separate intervals allow A+B up to 0.2. Only the backward bound proves
+    # the second-layer input 0.15-A-B positive and skips both bound requests.
+    net = MIPVerify.Sequential(
+        [
+            MIPVerify.Linear([1.0 -1.0], [-0.5, 0.5]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0 -1; 0 1 -1], [0.0, 0.0, 0.15]),
+            MIPVerify.ReLU(),
+            MIPVerify.Linear([1.0 0 -1; -1 0 1; 1 1 1], zeros(3)),
+        ], "opposing non-targets",
+    )
+    # Relative to the shared neuron, the target scores zero and its rivals
+    # score t and -t. Neither pairwise bound excludes a lead of 1/32 on its
+    # own, but the target cannot beat both rivals on the same input.
+    for algorithm in (MIPVerify.lp, MIPVerify.mip)
+        result = screened_test_result(net, [0.5], 2; invert_target_selection = false,
+            margin = 1/32, tightening_algorithm = algorithm)
+        @test haskey(result, :Model)
+        @test result[:SolveStatus] == MOI.INFEASIBLE
+        @test !result[:WitnessVerified]
+        @test result[:BoundBackwardSignCount] == 2
+        @test result[:TighteningApproach] == "backward_bound+" * string(algorithm)
     end
 end

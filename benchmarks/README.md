@@ -109,7 +109,9 @@ In `benchmark_tightening.csv`, `status_counts` and `skip_counts` contain sorted 
 `name=count` pairs. Dedicated columns cover optimal and time-limit statuses and each progressive
 skip reason.
 
-`benchmark_schema_version` identifies the timing and output schema. Schema 7 records the backward
+`benchmark_schema_version` identifies the timing and output schema. Schema 8 extends backward screening
+to feasibility runs with any tightening algorithm and records backward sign skips per sample and
+per tightening group. Schema 7 applied screening only with `target_lp` and recorded the backward
 screen setting, screen outcome counts, verification source and termination evidence separately from
 the solver status. Schema 6 records the adversarial-example objective by name. Schema 5 splits
 witness verification into target and perturbation checks. Schema 4 added verified-witness fields and

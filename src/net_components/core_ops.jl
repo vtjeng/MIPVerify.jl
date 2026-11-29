@@ -427,11 +427,11 @@ function skip_lower_for_nonpositive_upper!(
 end
 
 # Credit the screen only when the model interval itself still crosses zero.
-function record_screen_skip!(stats, algorithm, direction, x, screened_stable)
+function record_screen_skip!(stats, algorithm, direction, model_lower, model_upper, screened_stable)
     if stats !== nothing &&
        screened_stable &&
        algorithm != interval_arithmetic &&
-       lower_bound(x) < 0 < upper_bound(x)
+       model_lower < 0 < model_upper
         record_bound_skip!(
             stats,
             first_optimization_stage(algorithm),
@@ -450,15 +450,17 @@ function lp_relu_upperbound(
     interval_upper::Real,
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
-    has_screen_bounds::Bool,
+    model_lower::Real,
+    model_upper::Real,
 )::Real
     upper = bound_name[upper_bound_type]
     if record_screen_skip!(
         stats,
         requested_algorithm,
         upper,
-        x,
-        has_screen_bounds && (interval_upper <= 0 || interval_lower >= 0),
+        model_lower,
+        model_upper,
+        interval_upper <= 0 || interval_lower >= 0,
     )
         return interval_upper
     elseif record_interval_skip!(
@@ -484,7 +486,7 @@ function lp_relu_upperbound(
         x,
         lp,
         upper_bound_type,
-        has_screen_bounds ? upper_bound(x) : interval_upper,
+        model_upper,
         stats;
         integrality_is_relaxed = true,
     )
@@ -498,15 +500,17 @@ function lp_relu_lowerbound(
     lp_upper::Real,
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
-    has_screen_bounds::Bool,
+    model_lower::Real,
+    model_upper::Real,
 )::Real
     lower = bound_name[lower_bound_type]
     if record_screen_skip!(
         stats,
         requested_algorithm,
         lower,
-        x,
-        has_screen_bounds && (interval_upper <= 0 || interval_lower >= 0),
+        model_lower,
+        model_upper,
+        interval_upper <= 0 || interval_lower >= 0,
     )
         return lp_upper <= 0 ? lp_upper : interval_lower
     elseif lp_upper <= 0
@@ -527,7 +531,7 @@ function lp_relu_lowerbound(
         x,
         lp,
         lower_bound_type,
-        has_screen_bounds ? lower_bound(x) : interval_lower,
+        model_lower,
         stats;
         integrality_is_relaxed = true,
     )
@@ -552,18 +556,20 @@ function lp_relu_bounds(
     requested_algorithm::TighteningAlgorithm,
     stats::Union{Nothing,VerificationStats},
     show_progress_bar::Bool,
-    has_screen_bounds::Bool,
+    model_lower,
+    model_upper,
 ) where {T<:JuMPLinearType}
     function calculate_bounds()
         lp_upper = map_with_progress(
-            (x_i, is_constant_i, l_i, u_i) -> lp_relu_upperbound(
+            (x_i, is_constant_i, l_i, u_i, ml, mu) -> lp_relu_upperbound(
                 x_i,
                 is_constant_i,
                 l_i,
                 u_i,
                 requested_algorithm,
                 stats,
-                has_screen_bounds,
+                ml,
+                mu,
             ),
             "  Tightening LP upper bounds: ",
             show_progress_bar,
@@ -571,9 +577,11 @@ function lp_relu_bounds(
             constant_mask,
             interval_lower,
             interval_upper,
+            model_lower,
+            model_upper,
         )
         lp_lower = map_with_progress(
-            (x_i, is_constant_i, l_i, u_i, lp_u_i) -> lp_relu_lowerbound(
+            (x_i, is_constant_i, l_i, u_i, lp_u_i, ml, mu) -> lp_relu_lowerbound(
                 x_i,
                 is_constant_i,
                 l_i,
@@ -581,7 +589,8 @@ function lp_relu_bounds(
                 lp_u_i,
                 requested_algorithm,
                 stats,
-                has_screen_bounds,
+                ml,
+                mu,
             ),
             "  Tightening LP lower bounds: ",
             show_progress_bar,
@@ -590,6 +599,8 @@ function lp_relu_bounds(
             interval_lower,
             interval_upper,
             lp_upper,
+            model_lower,
+            model_upper,
         )
         return (lp_lower, lp_upper)
     end
@@ -707,7 +718,9 @@ function progressive_relu_bounds(
         x,
         interval_upper,
     )
+    model_lower, model_upper = interval_lower, interval_upper
     if input_bounds !== nothing
+        interval_lower, interval_upper = copy(model_lower), copy(model_upper)
         screen_lower, screen_upper = input_bounds
         for i in eachindex(x, screen_lower, screen_upper)
             # interval_lower can be a placeholder once the input is known to be nonpositive.
@@ -724,7 +737,8 @@ function progressive_relu_bounds(
         requested_algorithm,
         stats,
         show_progress_bar,
-        input_bounds !== nothing,
+        model_lower,
+        model_upper,
     )
     # Near-integral MIP incumbents can exceed an exact-network bound. Check incumbents
     # against the LP relaxation, and use the intersected bounds for pruning and the final result.

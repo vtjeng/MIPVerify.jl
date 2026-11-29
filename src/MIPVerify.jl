@@ -319,7 +319,7 @@ check unless they implement `verify_perturbation_witness`.
     zero. Per-layer overrides select the tightening method. Set `backward_screen=false` to skip
     the pre-solver bounds and search. Hidden-layer tightening can take two backward passes per neuron.
     Solver time limits apply to optimizer calls. With `collect_stats=true`, `:ScreenTime` records
-    seconds spent on pre-solver screening. Both settings check and repair solver candidates against
+    seconds spent on pre-solver screening. Solver time limits also exclude post-solve witness repair. Both settings check and repair solver candidates against
     the same pixel budget and score margin. Other objectives and unsupported networks use the solver formulation.
 - `tightening_options`: Solver-specific options passed to optimizer when used to determine upper
     and lower bounds for input to nonlinear units. Note that these are only used if the
@@ -510,7 +510,9 @@ function find_adversarial_example(
                 end
                 checked =
                     isnothing(check) ? nothing :
-                    BackwardBounds.repair_witness(check, input, perturbed_input)
+                    BackwardBounds.repair_witness(
+                        (; check..., targets = remaining_targets), input, perturbed_input,
+                    )
                 if !isnothing(checked)
                     perturbed_input = checked.witness
                 end
