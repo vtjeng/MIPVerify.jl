@@ -111,11 +111,13 @@ For experiments that vary the lower slope while holding the hidden-neuron ranges
 
 ## Reproduce
 
-In a scratch checkout containing this report, apply the experiment patch, copy the archived Julia
-environment to the repository root, and instantiate the benchmark project. The cached MNIST data and
-weights must be available to all workers. Use an empty directory for the measurements.
+In a scratch checkout at `dc9af477` (the report revision with the measured solver source), apply the
+experiment patch, copy the archived Julia environment to the repository root, and instantiate the
+benchmark project. The cached MNIST data and weights must be available to all workers. Use an empty
+directory for the measurements.
 
 ```sh
+git checkout --detach dc9af477
 study=benchmarks/reports/2026-11-28-backward-lower-lines
 git apply "$study/measure.patch"
 cp benchmarks/reports/2026-11-28-public-default/environment/Manifest.toml Manifest.toml

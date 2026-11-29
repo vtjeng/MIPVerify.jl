@@ -170,11 +170,15 @@ def joined_frame(baseline: pd.DataFrame, candidate: pd.DataFrame) -> pd.DataFram
     for frame, side in ((baseline, "baseline"), (candidate, "candidate")):
         if "sample_index" not in frame.columns:
             raise ValueError(f"{side} per-sample CSV lacks a sample_index column")
-    merged = baseline.merge(candidate, on="sample_index", suffixes=("_base", "_cand"))
-    return merged[
-        (merged["solve_status_base"] != SKIPPED_STATUS)
-        & (merged["solve_status_cand"] != SKIPPED_STATUS)
-    ].copy()
+
+    def model_rows(frame):
+        if "verification_source" in frame:
+            return frame[frame["verification_source"] == "mip"]
+        return frame[~frame["solve_status"].isin([SKIPPED_STATUS, "NO_SOLVER"])]
+
+    return model_rows(baseline).merge(
+        model_rows(candidate), on="sample_index", suffixes=("_base", "_cand")
+    )
 
 
 def build_series_frame(merged: pd.DataFrame, series: Series) -> pd.DataFrame | None:
@@ -574,10 +578,14 @@ def plot_magnitude_scatter(frames, out_path, baseline_label, candidate_label, un
 def status_markdown(baseline_df, candidate_df, baseline_label, candidate_label, max_per_group=40):
     """Aggregate solve-status counts per side, plus flips grouped by transition (before → after)
     with the affected samples listed, joined on sample_index."""
-    b = baseline_df["solve_status"].value_counts().to_dict()
-    c = candidate_df["solve_status"].value_counts().to_dict()
+    baseline_df, candidate_df = [
+        frame.assign(verification_status=frame.get("verification_status", frame["solve_status"]))
+        for frame in (baseline_df, candidate_df)
+    ]
+    b = baseline_df["verification_status"].value_counts().to_dict()
+    c = candidate_df["verification_status"].value_counts().to_dict()
     out = [
-        "### Solve status (all samples)",
+        "### Verification status (all samples)",
         "",
         f"| status | {baseline_label} | {candidate_label} |",
         "|---|--:|--:|",
@@ -606,7 +614,9 @@ def status_markdown(baseline_df, candidate_df, baseline_label, candidate_label, 
             lines.append(f"| `{before}` → `{after}` | {len(ids)} | {shown} |")
         return lines
 
-    out += grouped_flips("solve_status_base", "solve_status_cand", "### Solve-status changes")
+    out += grouped_flips(
+        "verification_status_base", "verification_status_cand", "### Verification-status changes"
+    )
     if has_outcome:
         out += grouped_flips(
             "semantic_outcome_base", "semantic_outcome_cand", "### Semantic-outcome changes"
@@ -655,7 +665,7 @@ def main() -> None:
             **series_stats(series, frame),
         )
         rows.append(row)
-    if not frames:
+    if not frames and not merged.empty:
         raise SystemExit("no analysable series found in the given run directories")
 
     md = stats_markdown(
@@ -666,6 +676,8 @@ def main() -> None:
         candidate_objective,
         tightening_algorithm,
     )
+    if merged.empty:
+        md = "No image built a solver model in both runs.\n"
     status_md = status_markdown(baseline_df, candidate_df, baseline_label, candidate_label)
     full_md = md + "\n" + status_md
     (args.out / "improvement_stats.md").write_text(full_md)
@@ -685,8 +697,10 @@ def main() -> None:
     written = []
     for name, fn in outputs:
         path = args.out / name
-        if fn(frames, path, baseline_label, candidate_label):
+        if frames and fn(frames, path, baseline_label, candidate_label):
             written.append(path)
+        else:
+            path.unlink(missing_ok=True)
 
     print(f"joined samples (solved both sides): {len(merged)}")
     if skipped:

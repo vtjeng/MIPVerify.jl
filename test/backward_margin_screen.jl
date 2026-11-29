@@ -22,6 +22,7 @@ function screened_test_result(
     backward_screen = true,
 )
     # Use the package suite’s platform-default HiGHS scheduler for every model.
+    # The generous 120 s solve and 20 s tightening limits keep these tests independent of machine speed.
     # The small synthetic networks exercise the public feasibility entry point.
     return MIPVerify.find_adversarial_example(
         network,
@@ -71,6 +72,8 @@ function exact_breakpoints(stages, lo, hi)
 end
 
 @testset "Backward margin upper bound" begin
+    # Fix the seed for reproducibility across the 40 small networks. Halving the bias scale
+    # puts more rectifier crossings inside the pixel box.
     rng = MersenneTwister(20261125)
     # Two hidden layers exercise intermediate tightening. Offset rectifiers
     # cross inside the box, and mixed signs exercise both ReLU envelopes.
@@ -421,6 +424,9 @@ end
     )
     result = screened_test_result(net, [0.5], 1)
     @test haskey(result, :Model)
+    @test result[:ScreenTime] > 0
+    @test result[:TighteningApproach] == "backward_bound+target_lp"
+    @test result[:BoundIntervalArithmeticCount] > 0
     @test result[:ReLUSplitCount] == 2 # Only the two first-layer crossings need binaries.
     @test !result[:WitnessVerified]
 end

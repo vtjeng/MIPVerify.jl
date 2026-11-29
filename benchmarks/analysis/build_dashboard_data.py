@@ -7,6 +7,13 @@ from collections import defaultdict
 from pathlib import Path
 
 
+def nightly_configuration(row):
+    return (
+        row.get("adversarial_example_objective") == "feasibility"
+        and str(row.get("backward_screen", "")).lower() == "true"
+    )
+
+
 def daily_rows(archive):
     # Early runs share a date directory. On March 6, two tracking rows point
     # to the same file; its elapsed time identifies the run that was archived.
@@ -49,7 +56,9 @@ def daily_rows(archive):
             ):
                 record[key] = value
         # Timestamped run IDs sort chronologically within a UTC date.
-        dates[date] = record
+        # Keep the nightly configuration when a manual comparison ran on the same day.
+        if date not in dates or nightly_configuration(record) >= nightly_configuration(dates[date]):
+            dates[date] = record
     if not dates:
         raise ValueError("Empty benchmark archive")
     return list(dates.values())

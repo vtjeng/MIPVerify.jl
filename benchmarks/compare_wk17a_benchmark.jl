@@ -54,8 +54,15 @@ function main()
         println("Objective mismatch: baseline=$baseline_objective, candidate=$candidate_objective")
     end
 
-    baseline_screen = benchmark_backward_screen(baseline)
-    candidate_screen = benchmark_backward_screen(candidate)
+    effective_screen(metrics, objective) =
+        benchmark_backward_screen(metrics) &&
+        objective == "feasibility" &&
+        (
+            !(:tightening_algorithm in propertynames(metrics)) ||
+            metrics[1, :tightening_algorithm] == "target_lp"
+        )
+    baseline_screen = effective_screen(baseline, baseline_objective)
+    candidate_screen = effective_screen(candidate, candidate_objective)
     screens_match = baseline_screen == candidate_screen
     if !screens_match
         println(
