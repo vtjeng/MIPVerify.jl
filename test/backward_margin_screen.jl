@@ -76,20 +76,33 @@ function exact_breakpoints(stages, lo, hi)
 end
 
 @testset "Backward margin upper bound" begin
-    # Fix the seed for reproducibility across the 40 small networks. Halving the bias scale
+    # Fix the seed for reproducibility across the 100 small networks. Halving the bias scale
     # puts more rectifier crossings inside the pixel box.
     rng = MersenneTwister(20261125)
     # Two hidden layers exercise intermediate tightening. Offset rectifiers
     # cross inside the box, and mixed signs exercise both ReLU envelopes.
-    for _ in 1:40
+    for _ in 1:100
         s = [
             AffineStage(sparse(randn(rng, inputs, units)), randn(rng, units) ./ 2) for
             (inputs, units) in [(1, 4), (4, 3), (3, 2)]
         ]
         x = [0.5] # Centered box avoids clipping when checking exact extrema.
         upper = margin_bounds(s, x, 1)[2]
-        exact = exact_breakpoints(s, 2//5, 3//5)
+        # Compute the exact maximum over the pixel interval for the Float64 radius used by margin_bounds.
+        radius = 0.1
+        r = Rational{BigInt}(radius)
+        exact = exact_breakpoints(s, 1//2 - r, 1//2 + r)
         @test Rational{BigInt}(upper) >= exact
+
+        # Force a hidden-box exit, force propagation to the pixel, then check the upper bound at the default margin.
+        for margin in (floatmax(Float64), -floatmax(Float64), 0.0)
+            check = (; stages = s, non_targets = [1], targets = [2], radius, margin)
+            screened = MIPVerify.BackwardBounds.screen(check, x)
+            @test Rational{BigInt}(screened.bounds[2]) >= exact
+            if margin == -floatmax(Float64)
+                @test screened.bounds[2] == upper
+            end
+        end
     end
     # An exact tie is feasible for MIPVerify's zero-margin target condition.
     tied = [AffineStage(sparse(reshape([1.0, 1.0], 1, 2)), zeros(2))]

@@ -22,6 +22,78 @@ using MIPVerify
         @test witness !== nothing
         @test witness.witness[1] >= 0.5
     end
+    @testset "Screen the score difference on the last hidden layer" begin
+        # Class 1 scores h₂ + 1/4, class 2 scores h₂ - h₁, and class 3 scores h₂ + 1/2.
+        # Center and radius of 1/2 give [0, 1], with h₁ = ReLU(3x - 1) and h₂ = ReLU(x).
+        shared = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([3.0, 1.0], 1, 2), [-1.0, 0.0]),
+                MIPVerify.ReLU(),
+                # Class 4 scores h₁ - 2h₂ + 1/2 and attains the margin over class 1 at x = 0.
+                MIPVerify.Linear([0.0 -1.0 0.0 1.0; 1.0 1.0 1.0 -2.0], [0.25, 0.0, 0.5, 0.5]),
+            ],
+            "shared output weights",
+        )
+        result = BB.screen(shared, [0.5], 1, [2, 3, 4]; radius = 0.5, margin = 0.25)
+        # The h₂ terms cancel. Since h₁ ≥ 0, class 2 trails by at least 1/4.
+        @test -0.25 <= result.bounds[2] < 0
+        @test !haskey(result.corners, 2)
+        # Propagating through the diagonal lower line h₁ ≥ 3x - 1 alone misses this.
+        @test BB.margin_upper(
+            result.stages,
+            result.hidden,
+            result.input_lower,
+            result.input_upper,
+            1,
+            2,
+        ) >= 0.25
+        # Class 3 meets the margin exactly. Its corner must be in the one-pixel input space.
+        @test result.bounds[3] >= 0.25
+        @test length(result.corners[3]) == 1
+        # The rounded bound can exceed the true lead. Use the bound itself as the margin
+        # to test strict exclusion at floating-point equality. A margin of 1 first forces the early exit.
+        hidden_bound = BB.screen(shared, [0.5], 1, [3]; radius = 0.5, margin = 1).bounds[3]
+        at_bound = BB.screen(shared, [0.5], 1, [3]; radius = 0.5, margin = hidden_bound)
+        @test haskey(at_bound.corners, 3)
+        # Substituting 3x - 1 straight through h₁ would give a gap of -3/4 at every x.
+        # The relaxed upper line must preserve the feasible endpoint x = 0.
+        @test result.bounds[4] >= 0.25
+        @test get(result.corners, 4, nothing) == [false]
+    end
+    @testset "Resume the score difference through two hidden layers" begin
+        # On the full pixel box, the first layer gives h₁ = ReLU(1 - 2x), h₂ = ReLU(x).
+        # Omitting the first hidden layer’s ReLU relaxation would change the maximizing corner to x = 0.
+        # The bias in g = ReLU(2h₁ + 3h₂ + 1/4) keeps the second layer active throughout the box.
+        deep = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([-2.0, 1.0], 1, 2), [1.0, 0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear(reshape([2.0, 3.0], 2, 1), [0.25]),
+                MIPVerify.ReLU(),
+                # Relative to class 1, class 2 scores -1/4 and class 3 scores g + 1/2.
+                MIPVerify.Linear([1.0 1.0 2.0], [0.25, 0.0, 0.75]),
+            ],
+            "two hidden layers",
+        )
+        # Center and radius of 1/2 cover both endpoints of the pixel box.
+        result = BB.screen(deep, [0.5], 1, [2, 3]; radius = 0.5)
+        @test result.bounds[2] < 0
+        @test !haskey(result.corners, 2)
+        corners = Dict{Int,BitVector}()
+        uninterrupted = BB.margin_upper(
+            result.stages,
+            result.hidden,
+            result.input_lower,
+            result.input_upper,
+            1,
+            3,
+            corners,
+        )
+        # At x = 1, g = 3.25 and the surviving rival leads by 3.75.
+        @test result.bounds[3] == uninterrupted
+        @test result.bounds[3] >= 3.75
+        @test result.corners[3] == corners[3] == [true]
+    end
     # At a zero radius, class 3 wins but the requested class 2 strictly loses.
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0
