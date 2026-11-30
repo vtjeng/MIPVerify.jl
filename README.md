@@ -181,6 +181,9 @@ work can inspect the evidence without merging the experimental code.
   Across 32 targeted WK17a images, ordering non-targets by their original scores reduced pairwise
   comparisons from 86 to 40. End-to-end timing differences on both WK17a and RSL18a were within
   repeat variation, so the verifier keeps label order.
+- [Deferring LP relaxation inside Target LP](https://github.com/vtjeng/MIPVerify.jl/blob/9da366656db27da87d12688a0e901265b0a13ae3/benchmarks/reports/2026-11-29-deferred-target-relaxation/README.md).
+  With default screening, all 83 images that reached Target LP still needed an LP. With screening
+  off, eight WK17a images avoided LP preparation, but the timing gain did not repeat.
 
 ## Contributing
 
