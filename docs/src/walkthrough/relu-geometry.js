@@ -15,6 +15,9 @@
     return '<mrow data-relu="' + (edge || 'actual') + '">' + h + '<mo>(</mo>' + arg + '<mo>)</mo></mrow>';
   };
   const math = terms => "<math>" + terms + "</math>";
+  const equationRow = (lhs, relation, rhs) =>
+    "<mtr><mtd>" + lhs + "</mtd><mtd><mo>" + relation + "</mo></mtd><mtd>" + rhs + "</mtd></mtr>";
+  const equations = (...rows) => '<math class="aligned-work"><mtable>' + rows.join("") + '</mtable></math>';
   const outputSymbol = edge => math(outputTerm(edge));
   const relaxedSymbol = document.getElementById("relaxed-output-symbol").cloneNode(true);
   relaxedSymbol.removeAttribute("id");
@@ -119,16 +122,16 @@
       const selected = c > 0 ? upper : lower;
       const contribution = c === 0 ? 0 : c * selected(z);
       const svg = panel.querySelector("svg");
-      const relaxedRange = "Relaxed " + math(relaxedTerm + "<mo>∈</mo><mo>[</mo>" +
-        valueMarkup("lower", lower(z)) + "<mo>,</mo>" + valueMarkup("upper", upper(z)) + "<mo>]</mo>");
+      const relaxedRange = equationRow('<mtext>Relaxed</mtext><mspace width=".25em"/>' + relaxedTerm, "∈",
+        "<mo>[</mo>" + valueMarkup("lower", lower(z)) + "<mo>,</mo>" + valueMarkup("upper", upper(z)) + "<mo>]</mo>");
       const actual = "Actual h(" + fmt(z) + ") = " + fmt(relu(z));
-      const actualReading = "Actual " + math(outputTerm(null, z) + "<mo>=</mo>" + valueMarkup("actual", relu(z)));
+      const actualReading = equationRow('<mtext>Actual</mtext><mspace width=".25em"/>' + outputTerm(null, z), "=", valueMarkup("actual", relu(z)));
       const output = panel.querySelector("output");
-      if (c == null) output.innerHTML = actualReading + ". " + relaxedRange;
+      if (c == null) output.innerHTML = equations(actualReading, relaxedRange);
       else showCoefficientText(output, c, value => {
         const bound = value > 0 ? valueMarkup("upper", upper(z)) : "<mn>" + figures.upper(value * lower(z)) + "</mn>";
         const weight = value === 1 ? "<mo>+</mo>" : value === -1 ? "<mo>−</mo>" : "<mn>0</mn>";
-        return relaxedRange + "<br>" + math(weight + relaxedTerm + "<mo>≤</mo>" + bound);
+        return equations(relaxedRange, equationRow(weight + relaxedTerm, "≤", bound));
       });
       svg.setAttribute("aria-label", panel.querySelector("h4").textContent + ". " + actual +
         ". The relaxation permits outputs from " + figures.lower(lower(z)) + " to " + figures.upper(upper(z)) + "." +
@@ -160,8 +163,8 @@
       </g>`);
     const slider = svg.querySelector(".relaxed-slider");
     const diamond = slider.querySelector(".relaxed-diamond");
-    output.innerHTML = actualReading + "<br>Selected " +
-      math(relaxedTerm + '<mo>=</mo><mn data-relu="relaxed"></mn>');
+    output.innerHTML = equations(actualReading, equationRow('<mtext>Selected</mtext><mspace width=".25em"/>' + relaxedTerm,
+      "=", '<mn data-relu="relaxed"></mn>'));
     const selectedNumber = output.querySelector('mn[data-relu="relaxed"]');
     let selected;
     function select(value) {
