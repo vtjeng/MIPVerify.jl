@@ -24,16 +24,17 @@ using MIPVerify
     end
     @testset "Screen the score difference on the last hidden layer" begin
         # Class 1 scores h₂ + 1/4, class 2 scores h₂ - h₁, and class 3 scores h₂ + 1/2.
-        # On [0, 1], h₁ = ReLU(3x - 1) and h₂ = ReLU(x).
+        # Center and radius of 1/2 give [0, 1], with h₁ = ReLU(3x - 1) and h₂ = ReLU(x).
         shared = MIPVerify.Sequential(
             [
                 MIPVerify.Linear(reshape([3.0, 1.0], 1, 2), [-1.0, 0.0]),
                 MIPVerify.ReLU(),
-                MIPVerify.Linear([0.0 -1.0 0.0; 1.0 1.0 1.0], [0.25, 0.0, 0.5]),
+                # Class 4 leads class 1 by h₁ - 3h₂ + 1/4, attaining the margin at x = 0.
+                MIPVerify.Linear([0.0 -1.0 0.0 1.0; 1.0 1.0 1.0 -2.0], [0.25, 0.0, 0.5, 0.5]),
             ],
             "shared output weights",
         )
-        result = BB.screen(shared, [0.5], 1, [2, 3]; radius = 0.5, margin = 0.25)
+        result = BB.screen(shared, [0.5], 1, [2, 3, 4]; radius = 0.5, margin = 0.25)
         # Cancel h₂ first. Since h₁ ≥ 0, class 2 trails by at least 1/4.
         @test -0.25 <= result.bounds[2] < 0
         @test !haskey(result.corners, 2)
@@ -49,6 +50,10 @@ using MIPVerify
         # Class 3 meets the margin exactly. Its corner must be in the one-pixel input space.
         @test result.bounds[3] >= 0.25
         @test length(result.corners[3]) == 1
+        # Substituting 3x - 1 straight through h₁ would give a gap of -3/4 at every x.
+        # The relaxed upper line must preserve the feasible endpoint x = 0.
+        @test result.bounds[4] >= 0.25
+        @test get(result.corners, 4, nothing) == [false]
     end
     @testset "Resume the score difference through two hidden layers" begin
         # On the full pixel box, the first layer gives h₁ = ReLU(1 - 2x), h₂ = ReLU(x).

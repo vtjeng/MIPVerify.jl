@@ -46,9 +46,10 @@ In the
 [three-way experiment](https://github.com/vtjeng/MIPVerify.jl/blob/1f4f14339e4db9254e8cf10758b12ccb17a06563/benchmarks/score_range_study/cascade.md),
 the difference check ruled out 16,308 of 17,559 WK17a rivals on the first 2,000 images. Computing
 separate scores ruled out 14,160. On the first 100 RSL18a images, neither check excluded any of the
-882 rivals. The RSL18a timings therefore measure what the extra check costs on a network where every
-surviving pair still needs full propagation. Only one of the first 100 WK17a images built a solver
-model, so the WK17a timings chiefly describe screening.
+882 rivals. On RSL18a, all six timed images that built a model hit the 120-second solver limit in
+every run. Those limits account for 720 seconds of the roughly 735-second total. The other six
+images took about 0.050 seconds together with either revision. On WK17a, only one of the 100 timed
+images built a model, so those timings chiefly describe screening.
 
 ## Reproduction
 
