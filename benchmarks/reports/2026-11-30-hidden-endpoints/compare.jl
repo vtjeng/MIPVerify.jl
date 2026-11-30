@@ -87,7 +87,9 @@ function main()
         combine(
             groupby(df, [:model, :layer]),
             names(df)[4:(end-2)] .=> sum,
-            names(df)[(end-1):end] .=> maximum;
+            names(df)[(end-1):end] .=> maximum,
+            :upper_forward => (v -> count(>(0), v)) => :images_upper_forward,
+            :lower_forward => (v -> count(>(0), v)) => :images_lower_forward;
             renamecols = false,
         ),
     )
