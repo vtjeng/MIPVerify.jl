@@ -315,10 +315,10 @@ check unless they implement `verify_perturbation_witness`.
     Conv2d/Linear and ReLU networks, Float64 pixels in [0, 1], a finite Float64 L-infinity budget, and
     finite integer, rational or floating-point margins. It tests each target against the non-target
     classes. If a finite upper bound on the target’s score minus a non-target’s score is below the
-    requested margin, the screen rules out the target. For a network with hidden layers, it first
-    tests the bound over the last hidden layer’s output ranges. For each pair still open, it
-    propagates the score difference back to the pixels and tests the bound there. For a network
-    without hidden layers, it tests the pixel bound directly.
+    requested margin, the screen rules out the target. Working backward from the scores, it tests
+    the bound over each hidden layer’s output ranges. It stops as soon as a layer rules out the
+    target. If every hidden layer leaves the pair undecided, it tests the bound over the pixels.
+    Networks without hidden layers go straight to the pixel bound.
     If the original prediction is already a target and `solve_if_predicted_in_targeted=true`
     (the default), the verifier skips screening and builds the solver model. A checked witness meets the requested margin against every non-target on one input.
     When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,

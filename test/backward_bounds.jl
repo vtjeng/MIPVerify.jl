@@ -94,6 +94,58 @@ using MIPVerify
         @test result.bounds[3] >= 3.75
         @test result.corners[3] == corners[3] == [true]
     end
+    @testset "Stop at the first of three hidden layers when two paths cancel" begin
+        # On [0, 1], both final hidden units equal x + 1. Their separate ranges still
+        # allow a lead of 3/4 at each of the two later layers. The coefficients cancel
+        # only at the first hidden unit, where the target always trails by 1/4.
+        copies = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([1.0], 1, 1), [0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear(reshape([1.0, 1.0], 1, 2), ones(2)),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear([1.0 0.0; 0.0 1.0], zeros(2)),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear([1.0 0.0; 0.0 1.0], [0.25, 0.0]),
+            ],
+            "two paths from one hidden output",
+        )
+        stages = BB.compile_stages(copies, (1,))
+        hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.5)
+        # At the default zero margin a finite, strictly negative bound is enough.
+        plane, upper = BB.screen_margin(stages, hidden, 1, 2, (lo, hi), 0)
+        @test -0.25 <= upper < 0
+        @test isnothing(plane) # A pixel plane would mean propagation went past the first hidden unit.
+    end
+    @testset "Only the middle hidden layer can exclude this target" begin
+        # On [0, 1], the first layer copies x. The middle layer produces h = ReLU(3x - 1)
+        # and x. The last hidden layer adds 1 to keep both outputs strictly active.
+        net = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([1.0], 1, 1), [0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear(reshape([3.0, 1.0], 1, 2), [-1.0, 0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear([1.0 0.0; 1.0 1.0], ones(2)),
+                MIPVerify.ReLU(),
+                # Target minus reference is (x + 1 + 1/4) - (h + x + 1) = 1/4 - h.
+                MIPVerify.Linear([1.0 0.0; 0.0 1.0], [0.0, 0.25]),
+            ],
+            "shared term at the middle layer",
+        )
+        stages = BB.compile_stages(net, (1,))
+        hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.5)
+        # The last-layer box allows a lead of 1.25. At the middle layer h ≥ 0
+        # rules out a margin of 0.5, since even the best input reaches only 0.25.
+        plane, upper = BB.screen_margin(stages, hidden, 1, 2, (lo, hi), 0.5)
+        @test isnothing(plane)
+        @test 0.25 <= upper < 0.5
+        # Equality with the rounded middle-layer bound must continue. The adaptive
+        # lower line h ≥ 3x - 1 gives a looser pixel bound, maximized at x = 0.
+        plane, pixel_upper = BB.screen_margin(stages, hidden, 1, 2, (lo, hi), upper)
+        @test !isnothing(plane)
+        @test pixel_upper >= 1.25
+    end
     # At a zero radius, class 3 wins but the requested class 2 strictly loses.
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0
