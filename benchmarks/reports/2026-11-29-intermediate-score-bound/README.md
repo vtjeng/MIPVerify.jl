@@ -14,10 +14,10 @@ ranges of the preceding hidden layer. On WK17a that is the second convolution, a
 strictly negative bound rules out the rival. Otherwise the candidate continues to the pixels from
 the same coefficients. RSL18a has one hidden layer, so it has no additional check.
 
-| Network | Image–rival pairs | Open after last hidden layer | Tested at intermediate layer | Also ruled out at pixels | Ruled out only at intermediate layer |
-| ------- | ----------------- | ---------------------------- | ---------------------------- | ------------------------ | ------------------------------------ |
-| WK17a   | 17559             | 1251                         | 1251                         | 3                        | 0                                    |
-| RSL18a  | 882               | 882                          | 0                            | 0                        | 0                                    |
+| Network | Image–rival pairs | Open after last hidden layer | Tested at intermediate layer | Early exits also excluded at pixels | Early exits still open at pixels |
+| ------- | ----------------- | ---------------------------- | ---------------------------- | ----------------------------------- | -------------------------------- |
+| WK17a   | 17559             | 1251                         | 1251                         | 3                                   | 0                                |
+| RSL18a  | 882               | 882                          | 0                            | 0                                   | 0                                |
 
 We checked all nine rivals of each correctly classified image among the first 2,000 WK17a and 100
 RSL18a test images. For each pair that reached the additional check, the diagnostic also computed
