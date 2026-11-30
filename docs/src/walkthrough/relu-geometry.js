@@ -17,7 +17,7 @@
   const math = terms => "<math>" + terms + "</math>";
   const equationRow = (lhs, relation, rhs) =>
     "<mtr><mtd>" + lhs + "</mtd><mtd><mo>" + relation + "</mo></mtd><mtd>" + rhs + "</mtd></mtr>";
-  const equations = (...rows) => '<math class="aligned-work"><mtable>' + rows.join("") + '</mtable></math>';
+  const equations = (...rows) => '<math display="block" class="aligned-work"><mtable>' + rows.join("") + '</mtable></math>';
   const outputSymbol = edge => math(outputTerm(edge));
   const relaxedSymbol = document.getElementById("relaxed-output-symbol").cloneNode(true);
   relaxedSymbol.removeAttribute("id");

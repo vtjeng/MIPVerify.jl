@@ -1084,7 +1084,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       #backward-objective .work-equation { display:flex; flex-wrap:wrap; justify-content:center; gap:.12em .24em; margin-block:.5rem; }
       #backward-objective .step-terms { display:contents; }
-      .aligned-work, .logit-working math { display:block math; width:fit-content; margin-inline:auto; }
+      .logit-working > math { justify-self:stretch; }
+      #pixel-substitution > .aligned-work { font-size:min(1em, 5.4cqi); }
       .aligned-work { margin-block:.35rem; }
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
@@ -1350,7 +1351,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .lesson-evidence { max-width: 46rem; margin: 1rem 0; }
       .lesson-evidence > summary { color: var(--deep); cursor: pointer; font-weight: 650; }
       .geometry-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1.2rem; }
-      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
+      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
       .adaptive-pair > div { display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0; }
       .adaptive-pair .alternative-line { background:var(--soft); color:var(--muted); }
       .adaptive-pair .alternative-line svg { opacity:.75; }
@@ -1361,8 +1362,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .relaxed-slider:focus-visible .relaxed-diamond { stroke-width: 3.5; }
       .geometry-grid output { display:block; }
       .geometry-grid mtd > mtext { font-family:var(--sans); }
-      /* Reserve the widest probe interval, [−0.95, 0.03334], while the reader drags. */
-      #relu-geometry .geometry-grid mtd:last-child { min-width:7em; }
+      /* Reserve room for long probe intervals such as [−0.95, 0.03334] while the reader drags. */
+      #relu-geometry .geometry-grid mtd:last-child { min-width:9em; }
       .shape-example { margin-block:1rem 1.5rem; padding:1rem; border-left:3px solid var(--line); background:var(--paper); }
       .shape-example .geometry-grid { justify-content:center; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),17rem)); }
       .shape-example figcaption { margin:0 0 .5rem; color:var(--ink); }
@@ -1635,7 +1636,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <p id="b-line-choice" aria-live="polite"></p></div>
           </div>
           <p>Take the center of the maps, where both pixels are 0.5. Neuron B’s input is</p>
-          <math class="aligned-work"><mtable>
+          <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><msub><mi>z</mi><mi>B</mi></msub></mtd><mtd><mo>=</mo></mtd><mtd><mo>(</mo><mn>0.276</mn><mo>−</mo><mn>0.122</mn><mo>)</mo><mo>×</mo><mn>0.5</mn><mo>+</mo><mn>0.0195</mn></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn>0.0965</mn></mtd></mtr>
               </mtable></math>
@@ -1667,12 +1668,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <p>Working forward gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>a</mi><mo>≤</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">0 \le a \le 2</annotation></semantics></math>, so the second ReLU’s input <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">1-a</annotation></semantics></math> spans <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-1,1]</annotation></semantics></math>.</p>
               <p>The verifier starts at the second hidden layer. Since <math><mn>0</mn><mo>≤</mo><mi>b</mi><mo>≤</mo><mn>1</mn></math>, the logit difference <math><mn>2</mn><mi>b</mi><mo>−</mo><mn>4</mn></math> is at most −2. The rival is ruled out here. The substitutions below show what continuing to the first layer and the pixel would give.</p>
               <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math>.</strong> Its coefficient is positive, so use the upper line through the ReLU’s endpoints, <math><mi>b</mi><mo>≤</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac></math>.</p>
-              <math class="aligned-work"><mtable>
+              <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mn>2</mn><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac><mo fence="true">)</mo></mrow><mo>−</mo><mn>4</mn></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mi>a</mi></mtd></mtr>
               </mtable></math>
               <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math>.</strong> Its coefficient is now negative, so use the lower line <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>≥</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a \ge 3x-1</annotation></semantics></math>.</p>
-              <math class="aligned-work"><mtable>
+              <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>1</mn><mo>−</mo><mn>3</mn><mi>x</mi></mtd></mtr>
               </mtable></math>
@@ -1736,7 +1737,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <h4 class="panel-title">Use the same output in both logits</h4>
               <p>Subtract the weights before bounding the remaining term.</p>
               <div class="logit-working">
-                <math aria-label="Shared-output calculation"><mtable>
+                <math display="block" aria-label="Shared-output calculation"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>=</mo></mtd><mtd><mi>w</mi><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mo>(</mo><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>+</mo><mn>0.25</mn><mo>)</mo></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>(</mo><mn data-interlude="weight">1.0</mn><mo>−</mo><mn>1</mn><mo>)</mo><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mn>0.25</mn></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn data-interlude="residual">0.0</mn><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mn>0.25</mn></mtd></mtr>
@@ -1745,7 +1746,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                   </mtable></math>
                 <div class="logit-conclusion">
                   <h4>Back-substitution bound</h4>
-                  <math aria-label="Back-substitution bound"><mtable>
+                  <math display="block" aria-label="Back-substitution bound"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>≤</mo></mtd><mtd><mn data-interlude="back">−0.250</mn></mtd></mtr>
                   </mtable></math>
                 </div>
@@ -1756,7 +1757,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <h4 class="panel-title">Bound each logit separately</h4>
               <p>On <math><mo>[</mo><mn>−1</mn><mo>,</mo><mn>2</mn><mo>]</mo></math>, use <math><mrow data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>=</mo><mfrac><mrow><mn>2</mn><mo>(</mo><mi>z</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>3</mn></mfrac></math> for the rival and <math><mrow data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>=</mo><mi>z</mi></math> for the true digit.</p>
               <div class="logit-working">
-                <math aria-label="Bounds on the two logits"><mtable>
+                <math display="block" aria-label="Bounds on the two logits"><mtable>
                     <mtr><mtd><msub><mi>L</mi><mtext>rival</mtext></msub></mtd><mtd><mo>≤</mo></mtd><mtd><mi>w</mi><mrow data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn data-interlude="weight">1.0</mn><mo>×</mo><mrow id="interlude-upper-factor" data-relu="upper"><mn>1.000</mn></mrow></mtd></mtr>
                     <mtr><mtd><msub><mi>L</mi><mtext>true</mtext></msub></mtd><mtd><mo>≥</mo></mtd><mtd><mrow data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>+</mo><mn>0.25</mn></mtd></mtr>
@@ -1764,7 +1765,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                   </mtable></math>
                 <div class="logit-conclusion">
                   <h4>Separate bound</h4>
-                  <math aria-label="Separate bound"><mtable>
+                  <math display="block" aria-label="Separate bound"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>=</mo></mtd><mtd><msub><mi>L</mi><mtext>rival</mtext></msub><mo>−</mo><msub><mi>L</mi><mtext>true</mtext></msub></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>≤</mo></mtd><mtd><mrow id="interlude-rival-factor"><mn>1</mn></mrow><mo>−</mo><mo>(</mo><mn data-interlude="trueLower">0.750</mn><mo>)</mo></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>≤</mo></mtd><mtd><mn data-interlude="bound">+0.250</mn></mtd></mtr>
@@ -3228,7 +3229,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lpComparison.read(probe,actual,lpBound);
           backwardComparison.read(probe,actual,lpBound);
           el("paired-point").textContent = "at pixel pair " + pointText(probe);
-          el("paired-values").innerHTML = '<math class="aligned-work"><mtable>' +
+          el("paired-values").innerHTML = '<math display="block" class="aligned-work"><mtable>' +
             '<mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>≈</mo></mtd><mtd>' +
             mNum(target) + op("−") + op("(") + mNum(reference) + op(")") + '</mtd></mtr>' +
             '<mtr><mtd></mtd><mtd><mo>≈</mo></mtd><mtd>' + mNum(actual) + '</mtd></mtr></mtable></math>';
