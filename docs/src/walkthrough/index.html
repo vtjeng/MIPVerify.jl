@@ -1077,9 +1077,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         .lesson-lines { grid-template-columns:max-content auto minmax(0,1fr); }
         .lesson-lines .step-label, .work-equation, .step-reading, .lesson-lines small { grid-column:1/-1; }
       }
-      #backward-objective { display:grid; grid-template-columns:max-content auto minmax(0,1fr); column-gap:.35em; margin-block:.5rem; }
-      #backward-objective .work-equation { grid-column:1/-1; }
-      .aligned-work { margin:.35rem 0; }
+      #backward-objective .work-equation { display:flex; flex-wrap:wrap; justify-content:center; gap:.12em .24em; margin-block:.5rem; }
+      #backward-objective .step-terms { display:contents; }
+      .aligned-work, .logit-working math { display:block math; width:fit-content; margin-inline:auto; }
+      .aligned-work { margin-block:.35rem; }
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
@@ -1175,6 +1176,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         gap: 0.2rem 0.35rem;
       }
       .math-line {
+        justify-content: center;
         margin: 0.7rem 0;
       }
       .math-row {
@@ -1261,7 +1263,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         padding: .65rem .75rem;
         background: var(--soft);
       }
-      .logit-working math { justify-self: start; font-size: 1.08rem; }
+      .logit-working math { font-size: 1.08rem; }
       math mn { font-family: inherit; font-variant-numeric: tabular-nums; }
       :is(.logit-working, .aligned-work) mtd { padding: .14em 0; text-align: left; }
       :is(.logit-working, .aligned-work) mtd:first-child { text-align: right; }
@@ -1600,7 +1602,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <p>Write <math><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo></math> for digit 0’s logit minus digit 9’s. Subtracting the two logit equations gives</p>
           <div id="backward-objective"></div>
           <p>A’s coefficient is positive and B’s is negative. The largest difference allowed by their output ranges uses A’s highest output and B’s lowest.</p>
-          <details id="pixel-substitution"><summary>Inspect the pixel calculation</summary>
+          <details id="pixel-substitution" open><summary>Inspect the pixel calculation</summary>
           <p>A’s coefficient is positive, so we use its upper line. B’s coefficient is negative, so we use its lower line. A shared term with zero coefficient cancels.</p>
           <div class="relu-key" data-relu-key="actual upper lower window"></div>
           <div class="backward-plots">
