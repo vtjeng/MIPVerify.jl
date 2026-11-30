@@ -1093,7 +1093,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       /* Allow for a pair such as (0.1234, 0.5678) and a signed bound such as −0.000002959. */
       .numeric-caption > [aria-hidden] .pixel-pair { min-inline-size:16ch; }
       .numeric-caption > [aria-hidden] .score-number { min-inline-size:12ch; }
-      .numeric-caption > [aria-hidden] .range-budget { display:inline-block; min-inline-size:5ch; }
+      .numeric-caption > [aria-hidden] .range-budget { display:inline-block; min-inline-size:6ch; }
       .range-budget { font-family:var(--mono); }
       .interval-net .range-number { display:inline-block; }
       #range-hidden .forward-node { container-type:inline-size; }
@@ -1526,8 +1526,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <p class="logit-result">Upper bound on the logit difference<br><math><msub><mi>U</mi><mn>0</mn></msub><mo>−</mo><msub><mi>L</mi><mn>9</mn></msub><mo>≤</mo><mn id="logit-gap"></mn></math></p>
           </div>
           <p id="range-decision">
-            <span>At ±<span class="range-budget"></span>, digit 0’s entire range lies below digit 9’s. The negative upper bound proves that digit 9 wins throughout the box.</span>
-            <span class="inactive">At ±<span class="range-budget"></span>, the ranges overlap. These bounds leave open whether the two logits can be equal on the same image.</span>
+            <span>At <span class="range-budget"></span>, digit 0’s entire range lies below digit 9’s. The negative upper bound proves that digit 9 wins throughout the box.</span>
+            <span class="inactive">At <span class="range-budget"></span>, the ranges overlap. These bounds leave open whether the two logits can be equal on the same image.</span>
           </p>
           <details>
             <summary>Show the interval arithmetic</summary>
@@ -1551,7 +1551,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="difference-budget" type="range" data-threshold-count="1" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="difference-budget" aria-hidden="true">±0.100</output>
           </div>
-          <p class="numeric-caption">At ±<span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
+          <p class="numeric-caption">At <span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
           <p id="gap-question"></p>
           <div class="paired-maps" id="paired-maps"></div>
           <p class="map-caption">Click or drag inside an outlined box, or focus a map and use the arrow keys.
@@ -2439,7 +2439,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         }
       }
-      // Keep punctuation next to the visible value. Only the hidden copy reserves the widest fields.
+      // Stack a hidden copy with empty fields sized for the longest values. This keeps the
+      // caption height steady while the visible fields fit their text and punctuation.
       for (const caption of document.querySelectorAll(".numeric-caption")) {
         const visible = document.createElement("span");
         visible.append(...caption.childNodes);
@@ -2921,14 +2922,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const lpPoint = maxPoint(candidates, relaxedGap);
           const lp = relaxedGap(lpPoint);
           const digits = radius.toFixed(3);
+          const budgetText = "±" + digits;
           for (const control of budgetControls) {
             control.value = digits;
             control.setAttribute("aria-valuetext", "plus or minus " + digits);
-            control.parentElement.querySelector(".budget-value").textContent = "±" + digits;
+            control.parentElement.querySelector(".budget-value").textContent = budgetText;
           }
           const bounds = intervalText([lo, hi]);
           el("box-description").querySelector(".pixel-pair").textContent = bounds;
-          el("gap-budget").textContent = digits;
+          el("gap-budget").textContent = budgetText;
           el("gap-bound").textContent = signedFigure(separate, figures.upper);
           const gapDecision = separate < 0 ? separated : overlap;
           if (gapCaption.textContent !== gapDecision) gapCaption.textContent = gapDecision;
@@ -2964,7 +2966,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el("a-max-point").textContent = pointText([hi, hi]);
           el("b-at-a-max").textContent = number(Math.max(0, linear(net.first[1], [hi, hi])));
           const decision = el("range-decision");
-          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = digits; });
+          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = budgetText; });
           const decisions = decision.children;
           decisions[0].classList.toggle("inactive", separate >= 0);
           decisions[1].classList.toggle("inactive", separate < 0);
