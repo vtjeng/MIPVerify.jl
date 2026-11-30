@@ -594,7 +594,17 @@ end
 
 # Combine the two output columns once. Only a surviving pair needs its
 # coefficients propagated through the hidden layers to obtain a pixel corner.
-function screened_margin(stages, hidden, reference, target, lo, hi, input_lower, input_upper, margin)
+function screened_margin(
+    stages,
+    hidden,
+    reference,
+    target,
+    lo,
+    hi,
+    input_lower,
+    input_upper,
+    margin,
+)
     output = last(stages)
     objective = zeros(length(output.bias))
     objective[target], objective[reference] = 1, -1
@@ -618,15 +628,31 @@ function screen(check::NamedTuple, input)
     lo, hi =
         isempty(hidden) ? (input_lower, input_upper) :
         (max.(0, last(hidden)[1]), max.(0, last(hidden)[2]))
+    score_lower, score_upper = interval_stage(last(stages), lo, hi)
+    reference_lower = maximum(i -> score_lower[i], non_targets)
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, length(stages[end].bias))
     for target in targets
+        # A target must clear every non-target. Compare with the largest lower bound.
+        interval_upper = nextfloat(score_upper[target] - reference_lower)
+        if isfinite(interval_upper) && interval_upper < margin
+            bounds[target] = interval_upper
+            continue
+        end
         # One impossible comparison excludes the target. Otherwise keep the
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
         for reference in non_targets
             plane, bound = screened_margin(
-                stages, hidden, reference, target, lo, hi, input_lower, input_upper, margin,
+                stages,
+                hidden,
+                reference,
+                target,
+                lo,
+                hi,
+                input_lower,
+                input_upper,
+                margin,
             )
             isfinite(bound) || return nothing
             if bound < upper
