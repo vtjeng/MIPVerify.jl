@@ -353,3 +353,39 @@ before this public integration. To reproduce its configurations, check out the
 [pinned measured revision](https://github.com/vtjeng/MIPVerify.jl/tree/fae89161ee3aec9cfb630f2079de94d63d3400cc)
 and follow that report's driver instructions. Earlier PGD-first timings have their own
 [revision and reproduction instructions](reports/2026-11-26-backward-bounds.md).
+
+## Negative results
+
+We keep reports on plausible optimization ideas that did not improve benchmark performance. Future
+work can inspect the evidence without merging the experimental code.
+
+- [Projected gradient descent (PGD) warm-start benchmark](reports/2026-07-20-pgd-warm-start.md): The
+  benchmark selected 12 MNIST WK17a samples for which PGD did not find an allowed perturbation that
+  changed the model's predicted class. For each selected sample, it used the PGD input that came
+  closest to changing the prediction to derive a complete solver warm start that initialized every
+  variable in the mixed-integer programming model. Compared with no solver start, the PGD warm start
+  increased solver work by 6.8%, measured as the geometric mean of per-sample simplex-iteration
+  ratios. On the four samples with the highest no-start simplex work, the increase was 21.6%.
+- [Single interval traversal benchmark](reports/2026-07-27-single-interval-traversal.md): Computing
+  an affine expression's interval bounds walks every term and yields both endpoints, so asking for
+  the upper bound and then the lower bound traversed each expression twice. Reading both endpoints
+  from one traversal removed the second walk. On 500 MNIST WK17a samples the median per-sample ratio
+  of Julia-only formulation time was 1.001. Three behaviorally identical runs of this benchmark
+  spanned 412.1 s to 440.4 s of total Julia-only time, so an effect this small cannot be resolved
+  here. Interval arithmetic is cheap enough that the redundant walks cost about 11 s against a 435 s
+  baseline. Removing them entirely has a ceiling near 2.5%, below that spread.
+- [Parallel lower ReLU lines in back-substitution](reports/2026-11-28-backward-lower-lines/README.md).
+  Replacing the adaptive lower line with one parallel to the upper line sent more images to the
+  solver at a pixel budget of ±0.10. Solver referrals rose from 34 to 42 on 2,000 WK17a images and
+  from 49 to 55 on 100 RSL18a images. The WK17a timing difference was within repeat variation.
+  RSL18a took 0.42% longer. Both rules gave the same final outcome on every image.
+- [Checking the highest-scoring non-target first](reports/2026-11-28-screen-before-tightening/reference-order/README.md).
+  Across 32 targeted WK17a images, ordering non-targets by their original scores reduced pairwise
+  comparisons from 86 to 40. End-to-end timing differences on both WK17a and RSL18a were within
+  repeat variation, so the verifier keeps label order.
+- [Deferring LP relaxation inside Target LP](https://github.com/vtjeng/MIPVerify.jl/blob/9da366656db27da87d12688a0e901265b0a13ae3/benchmarks/reports/2026-11-29-deferred-target-relaxation/README.md).
+  With default screening, all 83 images that reached Target LP still needed at least one LP to bound
+  a target’s score margin. With screening off, eight WK17a images avoided LP preparation, but the
+  timing gain did not repeat. See the
+  [experiment discussion](https://github.com/vtjeng/MIPVerify.jl/pull/342) and the
+  [archived solver commit](https://github.com/vtjeng/MIPVerify.jl/commit/4c0767a8165eaf94d6a51a108c735e92fa311699).
