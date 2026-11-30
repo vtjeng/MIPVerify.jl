@@ -94,11 +94,14 @@ end
         exact = exact_breakpoints(s, 1//2 - r, 1//2 + r)
         @test Rational{BigInt}(upper) >= exact
 
-        # Force a hidden-box exit, force propagation to the pixel, then try the default tie threshold.
+        # Force a hidden-box exit, force propagation to the pixel, then check the upper bound at the default margin.
         for margin in (floatmax(Float64), -floatmax(Float64), 0.0)
             check = (; stages = s, non_targets = [1], targets = [2], radius, margin)
             screened = MIPVerify.BackwardBounds.screen(check, x)
             @test Rational{BigInt}(screened.bounds[2]) >= exact
+            if margin == -floatmax(Float64)
+                @test screened.bounds[2] == upper
+            end
         end
     end
     # An exact tie is feasible for MIPVerify's zero-margin target condition.

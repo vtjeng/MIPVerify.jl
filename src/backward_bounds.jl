@@ -158,8 +158,7 @@ function upper_at_box(coeff, intercept, lo, hi)
 end
 
 """
-Construct an affine upper bound on a linear objective on the outputs of affine stage `last` over the pixel box.
-Pass an existing `intercept` to continue substituting an affine objective.
+Bound the affine objective `coeff' * z + intercept` over the pixel box, where `z` holds the outputs of stage `last`.
 
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine
@@ -593,8 +592,8 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
     return isnothing(check) ? nothing : screen(check, input)
 end
 
-# Bound target minus reference over the final hidden-output box. A survivor
-# needs a pixel-space bound and corner, so continue from those same coefficients.
+# Bound target minus reference over the last hidden layer’s output ranges (the pixel box for an affine network).
+# A surviving pair needs a pixel-space bound and corner, so continue from the same coefficients.
 function screen_margin(stages, hidden, reference, target, hidden_box, input_box, margin)
     objective = margin_objective(stages, reference, target)
     coeff, intercept = backward_affine!(similar(first(hidden_box)), last(stages), objective, 0.0)

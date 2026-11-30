@@ -34,12 +34,11 @@ paired 500-sample WK17a LP benchmark:
 ### End-to-end verification time
 
 Mean total time across two repeats of the public feasibility call, including images resolved before
-model construction. In #345, six of the twelve RSL18a images reached the 120-second solver limit in
-every run.
+model construction.
 
-| Date       | PR   | Change                                                          | WK17a, first 100 images | RSL18a, first 12 images | Evidence                                                                                              |
-| ---------- | ---- | --------------------------------------------------------------- | ----------------------: | ----------------------: | ----------------------------------------------------------------------------------------------------- |
-| 2026-11-29 | #345 | Check the output-weight difference before propagating to pixels |         7.28 s → 6.47 s |     734.73 s → 734.26 s | [Paired results and repeat variation](benchmarks/reports/2026-11-29-final-layer-difference/README.md) |
+| Date       | PR   | Change                                              | WK17a, first 100 images | RSL18a, first 12 images | Notes                                                                                                                                                                     | Evidence                                                                         |
+| ---------- | ---- | --------------------------------------------------- | ----------------------: | ----------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 2026-11-29 | #345 | Check the score difference at the last hidden layer |         7.28 s → 6.47 s |     734.73 s → 734.26 s | Time saved was 11.24% ± 0.50 pp on WK17a and 0.06% ± 0.11 pp on RSL18a (± baseline repeat spread). All six RSL18a images that built a model reached the 120-second limit. | [Paired results](benchmarks/reports/2026-11-29-final-layer-difference/README.md) |
 
 ### Solver version comparisons
 
