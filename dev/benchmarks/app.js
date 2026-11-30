@@ -528,10 +528,9 @@ async function start() {
     restoreView();
     render(true);
     shareView();
-    el("status").textContent = "GitHub archive · " + history.length + " daily runs";
   } catch {
     el("latest").textContent = "Unavailable";
-    el("status").textContent =
+    el("extent").textContent =
       "Could not load the chart. Reload to retry or open the run files on GitHub.";
   }
 }
