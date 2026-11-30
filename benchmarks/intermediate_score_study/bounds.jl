@@ -15,34 +15,36 @@ function measure_bounds(lane, lanes, dest)
             reference = MIPVerify.get_label(data, image) + 1
             argmax(vec(nn(x))) == reference || continue
             hidden, lo, hi = BB.hidden_bounds(stages, x; radius = 0.1)
-            last_box = (max.(0, hidden[end][1]), max.(0, hidden[end][2]))
+            boxes = [(max.(0, l), max.(0, u)) for (l, u) in hidden]
             for target in 1:10
                 target == reference && continue
-                coeff, offset = BB.backward_affine!(
-                    similar(last_box[1]),
-                    stages[end],
-                    BB.margin_objective(stages, reference, target),
-                    0.0,
-                )
-                last_bound = BB.upper_at_box(coeff, offset, last_box...)
-                pixel = BB.margin_upper(stages, hidden, lo, hi, reference, target)
-                intermediate = missing
-                if last_bound >= 0 && length(hidden) >= 2
-                    offset = BB.backward_relu!(coeff, offset, hidden[end]...)
-                    prev = similar(hidden[end-1][1])
-                    coeff, offset = BB.backward_affine!(prev, stages[end-1], coeff, offset)
-                    # Use explicit post-ReLU endpoint arrays to check the candidate's fused calculation.
-                    box = (max.(0, hidden[end-1][1]), max.(0, hidden[end-1][2]))
-                    intermediate = BB.upper_at_box(coeff, offset, box...)
+                coeff = BB.margin_objective(stages, reference, target)
+                offset = 0.0
+                uppers = Float64[]
+                for k in reverse(eachindex(stages))
+                    prev = Vector{Float64}(undef, size(stages[k].weights, 1))
+                    coeff, offset = BB.backward_affine!(prev, stages[k], coeff, offset)
+                    if k > 1
+                        push!(uppers, BB.upper_at_box(coeff, offset, boxes[k-1]...))
+                        offset = BB.backward_relu!(coeff, offset, hidden[k-1]...)
+                    end
                 end
-                plane, actual =
-                    BB.screen_margin(stages, hidden, reference, target, last_box, (lo, hi), 0)
-                stop_last = last_bound < 0
-                stop_intermediate = !ismissing(intermediate) && intermediate < 0
-                @assert actual ==
-                        (stop_last ? last_bound : stop_intermediate ? intermediate : pixel)
-                @assert isnothing(plane) == (stop_last || stop_intermediate)
-                push!(rows, (; name, image, reference, target, last_bound, intermediate, pixel))
+                pixel = BB.upper_at_box(coeff, offset, lo, hi)
+                stop = findfirst(u -> isfinite(u) && u < 0, uppers)
+                plane, actual = BB.screen_margin(stages, hidden, reference, target, (lo, hi), 0)
+                @assert actual == (isnothing(stop) ? pixel : uppers[stop])
+                @assert isnothing(stop) ? plane == coeff : isnothing(plane)
+                @assert length(uppers) == (name == "WK17a" ? 3 : 1)
+                last_bound = uppers[1]
+                conv2 = get(uppers, 2, missing)
+                conv1 = get(uppers, 3, missing)
+                first_exit =
+                    isnothing(stop) ? (pixel < 0 ? "pixels" : "undecided") :
+                    ("last hidden", "second convolution", "first convolution")[stop]
+                push!(
+                    rows,
+                    (; name, image, reference, target, last_bound, conv2, conv1, pixel, first_exit),
+                )
             end
         end
     end

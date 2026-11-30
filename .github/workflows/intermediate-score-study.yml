@@ -1,7 +1,7 @@
-name: Intermediate hidden-layer score bound experiment
+name: Score-difference early exits at every hidden layer
 on:
   push:
-    branches: [codex/measure-intermediate-score-bound]
+    branches: [codex/measure-all-hidden-exits]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: Prepare matched environments
         run: |
           git worktree add --detach "$RUNNER_TEMP/baseline" da894a693b7f289a42f6986723b2a988bff72b4a
-          git worktree add --detach "$RUNNER_TEMP/intermediate" 32939a5591a0b5d97a144629220715f1855193a7
+          git worktree add --detach "$RUNNER_TEMP/intermediate" d0f9ba90369bf79e0a4f096bdc91b40ef5d8e876
           for arm in baseline intermediate; do
             project="$RUNNER_TEMP/$arm/benchmarks"
             gzip -dc benchmarks/intermediate_score_study/Manifest.toml.gz | sed 's@path = "../checkout"@path = ".."@' > "$project/Manifest.toml"
