@@ -50,6 +50,40 @@ using MIPVerify
         @test result.bounds[3] >= 0.25
         @test length(result.corners[3]) == 1
     end
+    @testset "Resume the score difference through two hidden layers" begin
+        # On the full pixel box, the first layer gives h₁ = ReLU(1 - 2x), h₂ = ReLU(x).
+        # Omitting the first ReLU relaxation would change the maximizing corner to x = 0.
+        # The second layer gives g = ReLU(2h₁ + 3h₂ + 1/4).
+        deep = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([-2.0, 1.0], 1, 2), [1.0, 0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear(reshape([2.0, 3.0], 2, 1), [0.25]),
+                MIPVerify.ReLU(),
+                # Relative to class 1, class 2 scores -1/4 and class 3 scores g + 1/2.
+                MIPVerify.Linear([1.0 1.0 2.0], [0.25, 0.0, 0.75]),
+            ],
+            "two hidden layers",
+        )
+        # Center and radius of 1/2 cover both endpoints of the pixel box.
+        result = BB.screen(deep, [0.5], 1, [2, 3]; radius = 0.5)
+        @test result.bounds[2] < 0
+        @test !haskey(result.corners, 2)
+        corners = Dict{Int,BitVector}()
+        uninterrupted = BB.margin_upper(
+            result.stages,
+            result.hidden,
+            result.input_lower,
+            result.input_upper,
+            1,
+            3,
+            corners,
+        )
+        # At x = 1, g = 3.25 and the surviving rival leads by 3.75.
+        @test result.bounds[3] == uninterrupted
+        @test result.bounds[3] >= 3.75
+        @test result.corners[3] == corners[3] == [true]
+    end
     # At a zero radius, class 3 wins but the requested class 2 strictly loses.
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0

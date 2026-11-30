@@ -315,7 +315,8 @@ check unless they implement `verify_perturbation_witness`.
     Conv2d/Linear and ReLU networks, Float64 pixels in [0, 1], a finite Float64 L-infinity budget, and
     finite integer, rational or floating-point margins. It tests each target against the non-target
     classes. For each pair, it bounds the score difference over the final hidden outputs first.
-    If this upper bound reaches the requested margin, it continues the backward pass to the pixels.
+    A finite upper bound below the requested margin rules out the target. Otherwise the screen
+    continues the backward pass to the pixels when there are hidden layers.
     If the original prediction is already a target and `solve_if_predicted_in_targeted=true`
     (the default), the verifier skips screening and builds the solver model. A checked witness meets the requested margin against every non-target on one input.
     When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,
