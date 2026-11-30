@@ -481,9 +481,9 @@ TestHelpers.@timed_testset "unit.jl" begin
             mkpath(joinpath(dir, results_dir))
             summary_path = joinpath(dir, "summary.csv")
             create_summary_file_if_not_present(summary_path)
-            # Each route receives a distinct sample so resumed scheduling can inspect its own row.
             # Fix the clock so every MAT file gets the same millisecond prefix.
             timestamp = DateTime(2026, 11, 28, 12, 34, 56, 789)
+            # Each route receives a distinct sample so resumed scheduling can inspect its own row.
             routes = (:backward_bound, :corner, :pgd)
             for (sample, source) in enumerate(routes)
                 witness = source != :backward_bound
