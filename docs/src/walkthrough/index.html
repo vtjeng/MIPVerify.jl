@@ -1052,9 +1052,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .gap-track .separate-marker { border-radius:0; }
       .gap-track .actual-marker { border-radius: 0; transform: translate(-50%, -50%) rotate(45deg); }
       .gap-track .lp-marker { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+      .bound-excess > span:last-child { display:inline-block; min-inline-size:12ch; font-family:var(--mono); }
       .gap-rows { container-type: inline-size; }
       @container (max-width: 24rem) {
         .gap-rows > div { grid-template-columns: 1fr auto; }
+        .gap-rows strong { min-inline-size:12ch; white-space:nowrap; }
         .gap-rows .gap-track { grid-area: 2 / 1 / 3 / -1; margin-block: .5rem; }
         .gap-rows .scale-ends i { grid-column: 1 / -1; }
         .gap-rows .scale-ends span { display: none; }
@@ -1077,9 +1079,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         .lesson-lines { grid-template-columns:max-content auto minmax(0,1fr); }
         .lesson-lines .step-label, .work-equation, .step-reading, .lesson-lines small { grid-column:1/-1; }
       }
-      #backward-objective { display:grid; grid-template-columns:max-content auto minmax(0,1fr); column-gap:.35em; margin-block:.5rem; }
-      #backward-objective .work-equation { grid-column:1/-1; }
-      .aligned-work { margin:.35rem 0; }
+      #backward-objective .work-equation { display:flex; flex-wrap:wrap; justify-content:center; gap:.12em .24em; margin-block:.5rem; }
+      #backward-objective .step-terms { display:contents; }
+      .aligned-work, .logit-working math { display:block math; width:fit-content; margin-inline:auto; }
+      .aligned-work { margin-block:.35rem; }
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
@@ -1175,6 +1178,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         gap: 0.2rem 0.35rem;
       }
       .math-line {
+        justify-content: center;
         margin: 0.7rem 0;
       }
       .math-row {
@@ -1261,7 +1265,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         padding: .65rem .75rem;
         background: var(--soft);
       }
-      .logit-working math { justify-self: start; font-size: 1.08rem; }
+      .logit-working math { font-size: 1.08rem; }
       math mn { font-family: inherit; font-variant-numeric: tabular-nums; }
       :is(.logit-working, .aligned-work) mtd { padding: .14em 0; text-align: left; }
       :is(.logit-working, .aligned-work) mtd:first-child { text-align: right; }
@@ -1567,9 +1571,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </div>
       <section id="relu">
         <div class="text">
-          <h3 class="topic-heading">Back-substitution bounds: trace the logit difference back to the pixels</h3>
-          <p id="hidden-range-comparison">The purple map shows that digit 9 wins at every allowed pixel pair. Can we prove that from the network’s weights? A <strong>back-substitution bound</strong> starts with digit 0’s logit minus digit 9’s and works back to the pixels. At each ReLU, use an upper line if its coefficient is positive and a lower line if its coefficient is negative. One backward pass gives an upper bound on that difference over every allowed image. If the bound is below zero, digit 0 cannot tie digit 9.</p>
-          <p><strong>Why can a hidden neuron need two passes?</strong> To tighten the range of its input <math><mi>z</mi></math>, we may need both endpoints. One pass bounds <math><mi>z</mi></math> from above. A second bounds <math><mo>−</mo><mi>z</mi></math> from above, which gives a lower bound on <math><mi>z</mi></math>. For example, <math><mo>−</mo><mi>z</mi><mo>≤</mo><mn>1</mn></math> tells us <math><mi>z</mi><mo>≥</mo><mo>−</mo><mn>1</mn></math>. A ReLU output added to <math><mi>z</mi></math> is subtracted from <math><mo>−</mo><mi>z</mi></math>, so the two passes can use different bounding lines. If the first pass shows that the input is always at or below zero, the ReLU always outputs zero and we skip the second pass.</p>
+          <h3 class="topic-heading">Back-substitution bounds: check the rival’s lead at each hidden layer</h3>
+          <p id="hidden-range-comparison">The purple map shows that digit 9 wins at every allowed pixel pair. Can we prove that from the network’s weights? We first find the range of each hidden neuron’s input, then use those ranges to bound digit 0’s lead over digit 9. A <strong>back-substitution bound</strong> repeatedly expresses a quantity in terms of earlier neurons, using bounding lines to carry it through a ReLU when an earlier layer is needed.</p>
+          <p><strong>Bound each hidden neuron.</strong> In the two-pixel network, A and B take their inputs directly from the pixels. Interval arithmetic gives each neuron’s input range, and applying the ReLU to its endpoints gives its output range. In a deeper network such as WK17a, those output ranges give the next layer its starting bounds. If a neuron’s input range already lies at or below zero, its ReLU always outputs zero. For each remaining neuron after the first hidden layer, the verifier tries to tighten its input range by tracing its input <math><mi>z</mi></math> back to the pixels. One pass bounds <math><mi>z</mi></math> from above. A second can bound <math><mo>−</mo><mi>z</mi></math> from above to get the lower endpoint. For example, <math><mo>−</mo><mi>z</mi><mo>≤</mo><mn>1</mn></math> gives <math><mi>z</mi><mo>≥</mo><mo>−</mo><mn>1</mn></math>. If the first pass puts the upper endpoint at or below zero, the ReLU always outputs zero and we skip the second pass.</p>
+          <p><strong>Check the rival’s lead at each hidden layer.</strong> Start at the last hidden layer. Subtract digit 9’s logit from digit 0’s, combining the weights on each shared neuron. To bound that difference, take the high end of a neuron’s output range for a positive coefficient and the low end for a negative one. This walkthrough uses a margin of zero, so a tie counts. If the upper bound is strictly below zero, digit 0 cannot tie digit 9 on any allowed image. The verifier stops checking that rival.</p>
+          <p>A bound of zero or more leaves the rival <em>open</em>: a tie is still possible according to the bound. Continue the same backward pass through the ReLU, using an upper line for a positive coefficient and a lower line for a negative one. Test the resulting bound over the preceding hidden layer’s output ranges. Only a rival that survives every hidden layer needs a bound over the pixels. Here A and B form a single hidden layer, so the pixels come next.</p>
         </div>
         <figure class="shape-example" data-shape-example>
           <figcaption><strong>Worked example.</strong> On [−1, 2], both plots use the same upper line <math data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></math> and try different lower lines <math data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></math>. At the marked input, the orange segment shows the range of <math data-relu="relaxed" aria-label="h tilde"><mover accent="true"><mi>h</mi><mo>~</mo></mover></math>. The dot marks the actual output <math data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></math>. Our verifier chooses the diagonal because its largest underestimate is 1, compared with 2 for the horizontal line.</figcaption>
@@ -1587,16 +1593,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </figure>
 
         <figure class="interactive lesson-figure">
-          <div class="lesson-head"><h4 class="panel-title">Trace the logit difference back to the two pixels</h4></div>
+          <div class="lesson-head"><h4 class="panel-title">Where does the backward pass stop for digit 0?</h4></div>
           <div class="budget-control">
             <label for="backward-budget">Pixel budget</label>
             <input id="backward-budget" type="range" data-threshold-count="2" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="backward-budget" aria-hidden="true">±0.100</output>
           </div>
+          <p class="bound-excess">Hidden-layer upper bound on digit 0’s score minus digit 9’s = <span id="hidden-upper"></span></p>
+          <p id="hidden-layer-decision" aria-live="polite"></p>
           <p>Both neurons see the same pixel pair <math><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo></math>. For neuron A, <math><msub><mi>z</mi><mi>A</mi></msub><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo></math> is its weighted sum of the pixels plus its bias. Its output is <math><mrow data-relu="actual"><msub><mi>h</mi><mi>A</mi></msub><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo></mrow><mo>=</mo><mi mathvariant="normal">max</mi><mo>(</mo><mn>0</mn><mo>,</mo><msub><mi>z</mi><mi>A</mi></msub><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo><mo>)</mo></math>. Neuron B uses its own weights and bias.</p>
           <p>Write <math><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><msub><mi>x</mi><mn>0</mn></msub><mo>,</mo><msub><mi>x</mi><mn>1</mn></msub><mo>)</mo></math> for digit 0’s logit minus digit 9’s. Subtracting the two logit equations gives</p>
           <div id="backward-objective"></div>
-          <p>A’s coefficient is positive, so we use its upper line. B’s coefficient is negative, so we use its lower line. A shared term with zero coefficient cancels.</p>
+          <p>A’s coefficient is positive and B’s is negative. The largest difference allowed by their output ranges uses A’s highest output and B’s lowest. In this example each neuron’s weights in the two logits have opposite signs. Increasing A raises digit 0’s score and lowers digit 9’s. Decreasing B does the same. Interval arithmetic uses these same endpoints when it bounds the two scores separately. The bounds agree in exact arithmetic. At ±0.300, combining the weights first gives a slightly different floating-point result from subtracting the scores at the end. Rounding both results upward makes that difference visible.</p>
+          <details id="pixel-substitution" open><summary>Inspect the pixel calculation</summary>
+          <p>At ±0.301 and above, the hidden-layer bound allows a tie and the verifier continues to the pixels. Below ±0.301, the verifier has already ruled out digit 0. The calculation below shows what continuing would give. To bound the difference at the pixels, use A’s upper line and B’s lower line.</p>
           <div class="relu-key" data-relu-key="actual upper lower window"></div>
           <div class="backward-plots">
             <div><h4>Neuron A · upper line <math data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></math></h4><svg id="back-plot-a" viewBox="0 0 216 216" role="img"></svg>
@@ -1607,29 +1617,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               </label>
               <p id="b-line-choice" aria-live="polite"></p></div>
           </div>
-          <details id="three-layer-example">
-            <summary>How does back-substitution work across two ReLUs?</summary>
-            <div class="worked-example-body">
-              <p>One pixel <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∈</mo><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">x \in [0,1]</annotation></semantics></math> feeds two ReLUs. The output is the logit difference <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow><annotation encoding="application/x-tex">\Delta L(x)</annotation></semantics></math>.</p>
-              <div class="lesson-lines">
-                <div><span class="step-label">First hidden layer</span><span class="work-equation"><math><mi>a</mi></math><math><mo>=</mo></math><span class="step-terms"><math><mi mathvariant="normal">ReLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></math></span></span></div>
-                <div><span class="step-label">Second hidden layer</span><span class="work-equation"><math><mi>b</mi></math><math><mo>=</mo></math><span class="step-terms"><math><mi mathvariant="normal">ReLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>a</mi><mo stretchy="false">)</mo></math></span></span></div>
-                <div><span class="step-label">Output layer</span><span class="work-equation"><math><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></math><math><mo>=</mo></math><span class="step-terms"><math><mn>2</mn><mi>b</mi><mo>−</mo><mn>4</mn></math></span></span></div>
-              </div>
-              <p>Working forward gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>a</mi><mo>≤</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">0 \le a \le 2</annotation></semantics></math>, so the second ReLU’s input <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">1-a</annotation></semantics></math> spans <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-1,1]</annotation></semantics></math>.</p>
-              <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math>.</strong> Its coefficient is positive, so use the upper line through the ReLU’s endpoints, <math><mi>b</mi><mo>≤</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac></math>.</p>
-              <math class="aligned-work"><mtable>
-                <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mn>2</mn><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac><mo fence="true">)</mo></mrow><mo>−</mo><mn>4</mn></mtd></mtr>
-                <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mi>a</mi></mtd></mtr>
-              </mtable></math>
-              <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math>.</strong> Its coefficient is now negative, so use the lower line <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>≥</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a \ge 3x-1</annotation></semantics></math>.</p>
-              <math class="aligned-work"><mtable>
-                <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mtd></mtr>
-                <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>1</mn><mo>−</mo><mn>3</mn><mi>x</mi></mtd></mtr>
-              </mtable></math>
-              <p>The bound peaks at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x=0</annotation></semantics></math>, where it equals <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">-1</annotation></semantics></math>. The logit difference stays negative for every allowed pixel value.</p>
-            </div>
-          </details>
           <p>Take the center of the maps, where both pixels are 0.5. Neuron B’s input is</p>
           <math class="aligned-work"><mtable>
                 <mtr><mtd><msub><mi>z</mi><mi>B</mi></msub></mtd><mtd><mo>=</mo></mtd><mtd><mo>(</mo><mn>0.276</mn><mo>−</mo><mn>0.122</mn><mo>)</mo><mo>×</mo><mn>0.5</mn><mo>+</mo><mn>0.0195</mn></mtd></mtr>
@@ -1644,14 +1631,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <p class="method-reading"></p>
           </div>
           <div class="gap-rows" id="back-gap-rows" role="group" aria-label="Maximum actual logit difference over the pixel box and upper bounds from interval arithmetic and the back-substitution bound"></div>
+          <p class="bound-excess">Back-substitution upper bound minus actual maximum = <span id="back-excess"></span></p>
           <p id="back-decision" aria-live="polite"></p>
           <details><summary>Show the bound equations</summary><div class="lesson-lines" id="back-steps"></div>
             <p><a href="https://arxiv.org/pdf/1811.00866#page=4">CROWN (Zhang et al., 2018, Theorem 3.2)</a> gives the backward substitution rule used here.</p>
             <p>Why do tight input ranges matter? Suppose we used [−100, 100] as a loose range for A’s input. The line through the endpoints would be <math><mrow data-relu="actual"><msub><mi>h</mi><mi>A</mi></msub></mrow><mo>≤</mo><mrow data-relu="upper"><mn>0.5</mn><msub><mi>z</mi><mi>A</mi></msub><mo>+</mo><mn>50</mn></mrow></math>. At zero it allows an output of 50, where the ReLU actually gives zero.</p>
           </details>
-          <figcaption>The back-substitution bound stays negative through the ±0.388 slider setting.
-            At ±0.389 it becomes positive, so this check leaves digit 0 open.
-            <a href="https://github.com/vtjeng/MIPVerify.jl/pull/327">Back-substitution bounds in PR #327</a></figcaption>
+          </details>
+          <details id="three-layer-example">
+            <summary>Where would the verifier stop with two hidden layers?</summary>
+            <div class="worked-example-body">
+              <p>One pixel <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∈</mo><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">x \in [0,1]</annotation></semantics></math> feeds two ReLUs. The output is the logit difference <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow><annotation encoding="application/x-tex">\Delta L(x)</annotation></semantics></math>.</p>
+              <div class="lesson-lines">
+                <div><span class="step-label">First hidden layer</span><span class="work-equation"><math><mi>a</mi></math><math><mo>=</mo></math><span class="step-terms"><math><mi mathvariant="normal">ReLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></math></span></span></div>
+                <div><span class="step-label">Second hidden layer</span><span class="work-equation"><math><mi>b</mi></math><math><mo>=</mo></math><span class="step-terms"><math><mi mathvariant="normal">ReLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>a</mi><mo stretchy="false">)</mo></math></span></span></div>
+                <div><span class="step-label">Output layer</span><span class="work-equation"><math><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></math><math><mo>=</mo></math><span class="step-terms"><math><mn>2</mn><mi>b</mi><mo>−</mo><mn>4</mn></math></span></span></div>
+              </div>
+              <p>Working forward gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>a</mi><mo>≤</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">0 \le a \le 2</annotation></semantics></math>, so the second ReLU’s input <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">1-a</annotation></semantics></math> spans <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-1,1]</annotation></semantics></math>.</p>
+              <p>The verifier starts at the second hidden layer. Since <math><mn>0</mn><mo>≤</mo><mi>b</mi><mo>≤</mo><mn>1</mn></math>, the logit difference <math><mn>2</mn><mi>b</mi><mo>−</mo><mn>4</mn></math> is at most −2. The rival is ruled out here. The substitutions below show what continuing to the first layer and the pixel would give.</p>
+              <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math>.</strong> Its coefficient is positive, so use the upper line through the ReLU’s endpoints, <math><mi>b</mi><mo>≤</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac></math>.</p>
+              <math class="aligned-work"><mtable>
+                <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mn>2</mn><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac><mo fence="true">)</mo></mrow><mo>−</mo><mn>4</mn></mtd></mtr>
+                <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mi>a</mi></mtd></mtr>
+              </mtable></math>
+              <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math>.</strong> Its coefficient is now negative, so use the lower line <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>≥</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a \ge 3x-1</annotation></semantics></math>.</p>
+              <math class="aligned-work"><mtable>
+                <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mtd></mtr>
+                <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>1</mn><mo>−</mo><mn>3</mn><mi>x</mi></mtd></mtr>
+              </mtable></math>
+              <p>The bound peaks at <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x=0</annotation></semantics></math>, where it equals <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">-1</annotation></semantics></math>. The pixel bound of −1 is looser than the second hidden layer’s bound of −2. Both rule out the rival.</p>
+            </div>
+          </details>
+          <figcaption>The hidden layer rules out digit 0 through ±0.300. From ±0.301 through ±0.388, the pixel bound rules it out.
+            At ±0.389 the pixel bound becomes positive and digit 0 stays open.
+            <a href="https://github.com/vtjeng/MIPVerify.jl/pull/327">Back-substitution bounds in PR #327</a> · <a href="https://github.com/vtjeng/MIPVerify.jl/pull/348">Hidden-layer stopping checks in PR #348</a></figcaption>
         </figure>
         <div class="text">
           <p>When the input range crosses zero, our verifier chooses either 0 or <math><mi>z</mi></math> for <math data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></math>. Any slope <math><mi>α</mi></math> between 0 and 1 also gives a valid lower bound, <math><mi>α</mi><mi>z</mi><mo>≤</mo><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow></math>. Choosing slopes to tighten the final logit bound is a research question. <a href="https://arxiv.org/abs/2011.13824">Xu et al. optimize these slopes during verification.</a></p>
@@ -1750,7 +1763,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <section id="candidate-images">
         <div class="text">
           <h3 class="topic-heading" id="corner-candidates" tabindex="-1">Candidate images: test a corner before calling the solver</h3>
-          <p>Each rival still in contention gets <strong>one candidate image</strong>. To build it, read the pixel coefficients in that rival’s back-substitution bound. Set each pixel to its brightest allowed value if its coefficient is positive, or its darkest if negative. If the coefficient is exactly zero, either endpoint gives the same bound. We choose the darker one. Together these choices give one <strong>corner</strong> of the pixel box.</p>
+          <p>If a rival is still open after the pixel check, its pixel coefficients give <strong>one candidate image</strong>. Set each pixel to its brightest allowed value if its coefficient is positive, or its darkest if negative. If the coefficient is exactly zero, either endpoint gives the same bound. We choose the darker one. Together these choices give one <strong>corner</strong> of the pixel box.</p>
           <p>We test these images on the actual network, starting with the rival whose upper bound is highest. We stop as soon as <em>any</em> rival ties or beats the true digit. On WK17a image 63, two rivals remained, digits 5 and 8. The corner chosen for 5 gave a witness on the first try, so we skipped the corner for 8.</p>
           <details><summary>How often was a pixel coefficient exactly zero?</summary>
             <p>In an earlier measurement that screened every image before checking the original prediction, we counted the 784 coefficients for every rival left open by back-substitution at a pixel budget of ±0.10. We found no exact zeros in that measurement. WK17a had 181,888 pixel coefficients (232 open rivals across 156 images). RSL18a had 271,264 (346 across 65 images). These counts include corners skipped after an earlier witness.</p>
@@ -1802,6 +1815,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </div>
           <details><summary>Show the LP equations</summary><div class="lesson-lines" id="lp-steps"></div></details>
           <div class="gap-rows" id="lp-gap-rows" role="group" aria-label="Maximum actual logit difference over the pixel box and upper bounds from interval arithmetic, back-substitution and Target LP"></div>
+          <p class="bound-excess">Target LP upper bound minus actual maximum = <span id="lp-excess"></span></p>
           <p id="lp-decision" aria-live="polite"></p>
           <figcaption>A negative LP maximum proves that digit 9 wins throughout the box. A nonnegative upper bound leaves
             the target open. Finding an adversarial example requires a checked input.</figcaption>
@@ -1922,7 +1936,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             </tbody>
           </table>
           <p id="target-text" aria-live="polite"></p>
-          <figcaption>For comparison, we carried interval arithmetic through the output layer and solved Target LP for every target. In the verification funnel, back-substitution screens rivals before the corner check and PGD. The LP uses the hidden-neuron bounds from the backward pass.</figcaption>
+          <figcaption>For comparison, we carried interval arithmetic through the output layer and solved Target LP for every target. In the verification funnel, back-substitution screens rivals before the corner check and PGD. The LP reuses the ranges computed for the individual hidden neurons.</figcaption>
         </figure>
         <div class="text">
           <p>Ruling out one rival settles a comparison. Certifying a handwritten digit takes nine such comparisons.</p>
@@ -1963,8 +1977,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                 <span class="route-enter"><b data-count="screenEnter">1,951</b> reach the backward screen · <b data-share="screenEnter" data-of="total">97.6%</b> of all images</span>
                 <h4 class="panel-title">Screen rivals with back-substitution bounds</h4>
                 <p><strong>Back-substitution bounds certify <b data-count="screen">1,844</b> images.</strong>
-                  Forward interval arithmetic first bounds each ReLU’s input. In deeper layers, the verifier tightens those ranges by tracing each neuron’s input back to the pixels.
-                  It then traces each rival’s logit difference backward and maximizes its affine upper bound over the pixel box. A negative maximum rules out that rival. Ruling out all nine certifies the image.</p>
+                  Forward interval arithmetic first bounds each ReLU’s input. In deeper layers, the verifier tries to tighten those ranges for neurons whose ReLU might be active.
+                  In this measured run, the screen traced each rival’s logit difference back to the pixels. Ruling out all nine certified the image.</p>
+                <p>The current verifier first checks the difference at the last hidden layer, then at each preceding hidden layer it reaches. It stops for that rival at the first negative upper bound. Only comparisons that survive every hidden layer reach the pixels.</p>
+                <details><summary>Where did the hidden-layer checks stop?</summary>
+                  <p data-timing-network="WK17a">A later check of these 2,000 WK17a images tested 17,559 image–rival pairs. The last hidden layer ruled out 16,308. Of the remaining 1,251 pairs, the second convolution ruled out 3 and the first ruled out 68. Of the pairs that reached the pixels, the pixel bound ruled out 1,051 and left 129 open.</p>
+                  <p data-timing-network="RSL18a" hidden>RSL18a has one hidden layer. In the later check of 100 images, that layer ruled out none of the 882 image–rival pairs. The pixel bound ruled out 554 and left 328 open.</p>
+                  <a href="https://github.com/vtjeng/MIPVerify.jl/pull/348">Layer-by-layer measurements</a>
+                </details>
                 <details><summary>What did interval arithmetic prove on its own?</summary>
                   <p>For the first hidden layer, the pixel endpoints give the exact range of each weighted sum, up to rounding. A later neuron can combine outputs that depend on the same pixel. Suppose those outputs are <math><mi>x</mi></math> and <math><mn>1</mn><mo>−</mo><mi>x</mi></math>, where <math><mi>x</mi></math> is the pixel’s brightness from 0 to 1. Each output ranges from 0 to 1. Adding those intervals gives [0, 2], even though the two outputs sum to exactly 1 on every image.</p>
                   <p>In a separate earlier measurement over every original image, we carried intervals all the way to the logits. This alone ruled out 0 of <b data-count="rivals">18,000</b> rival labels and certified 0 of <b data-count="total">2,000</b> images.</p></details>
@@ -2010,8 +2030,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                 <h4 class="panel-title">Build the solver model</h4>
                 <ol class="solver-steps">
                   <li>
-                    <strong>Target LP screens labels.</strong> The benchmark passes the hidden-neuron ranges to the solver.
-                    It passes only the true digit as the label, so the solver starts with all nine rivals again.
+                    <strong>Target LP screens labels.</strong> In the benchmark shown here, the solver reused the hidden-neuron ranges and started with all nine rivals again. The current verifier also passes along the surviving rivals, so Target LP checks only those labels (<a href="https://github.com/vtjeng/MIPVerify.jl/pull/335">PR #335</a>).
                     Using the supplied ranges, it compares each target’s upper logit bound with the true digit’s lower logit bound.
                     If that comparison leaves the target open, it solves a linear program (LP) for the logit difference. A negative upper bound rules out the target.
                     <p data-wk17a-screen>In the earlier standalone run, across its 34 solver referrals, separate logit bounds excluded 202 of 306 rivals. Target LP excluded 85 more, leaving 19 rivals for the MIP. <a href="wk17a-label-screen.csv">Per-image screening results</a>.</p>
@@ -2805,19 +2824,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const spans = number(Math.max(-lo, hi)) + " versus " + number(Math.min(-lo, hi));
           return "The " + side + " side is longer (" + spans + "), so the lower bound follows " + line + ".";
         }
+        // Reserve room for endpoints close to zero, which need more decimal places.
+        const shortSpan = 0.00001234, longSpan = 0.00005678;
         const choiceCaption = reserveBudgetCaption("b-line-choice",
-          lowerLineCaption(-1, 2, 1), lowerLineCaption(-2, 1, 0), lowerLineCaption(-1, 1, 1),
-          lowerLineCaption(0, 1, 1), lowerLineCaption(-1, 0, 0));
+          lowerLineCaption(-shortSpan, longSpan, 1), lowerLineCaption(-longSpan, shortSpan, 0),
+          lowerLineCaption(-longSpan, longSpan, 1), lowerLineCaption(shortSpan, longSpan, 1),
+          lowerLineCaption(-longSpan, -shortSpan, 0));
         const separated = "That already proves digit 9 wins throughout the box.";
         const overlap = "Those bounds leave a tie possible. The purple map compares the two scores at each allowed pixel pair.";
         const intervalSummary = (radius, bound) => "At ±" + number(radius) +
           ", the separate logit ranges give an upper bound of about " + (bound > 0 ? "+" : "") +
           figures.upper(bound) + " on the logit difference. " + (bound < 0 ? separated : overlap);
         const gapCaption = reserveBudgetCaption("gap-question", intervalSummary(0, -1), intervalSummary(0, 1));
-        const maxima = (label, bound, actual, excess) => label + " reaches " + bound +
-          " over the box. The largest actual logit difference is " + actual +
-          ". The difference between these maxima is " + excess + ". ";
-        const backLabel = "The back-substitution upper bound", lpLabel = "The Target LP upper bound";
+        const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
+        const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
+        const stillOpen = "Both bounds allow a tie. The verifier still needs to check digit 0.";
+        const stopCaption = reserveBudgetCaption("hidden-layer-decision", stopAtHidden, stopAtPixels, stillOpen);
         const backClosed = "Digit 9 wins throughout the box. The verifier can skip the LP.";
         const backOpen = "The back-substitution bound leaves a tie open. A corner check can now look for a tie or win.";
         const skipLP = method => method + " already rules out digit 0, so the verifier can skip this LP.";
@@ -2826,12 +2848,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           back: skipLP("The back-substitution bound"),
           lp: "The LP upper bound is negative, so digit 9 wins throughout the box.",
         };
-        function reserveMaxima(id, label, decisions) {
-          const prefix = maxima(label, number(-1), number(-1), number(1));
-          return reserveBudgetCaption(id, ...decisions.map(decision => prefix + decision));
-        }
-        const backCaption = reserveMaxima("back-decision", backLabel, [backClosed, backOpen]);
-        const lpCaption = reserveMaxima("lp-decision", lpLabel, Object.values(lpDecisions));
+        const backCaption = reserveBudgetCaption("back-decision", backClosed, backOpen);
+        const lpCaption = reserveBudgetCaption("lp-decision", ...Object.values(lpDecisions));
         function showLowerChoice(lB, uB) {
           const example = el("b-plot-range").value;
           let lo = lB, hi = uB;
@@ -2893,6 +2911,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             ". Even digit 9’s lowest logit, " + number(shown[0].min) +
             ", is higher. As such, we know that every allowed pixel pair must be classified as 9.";
           const actualMaximum = gapAt(peakPoint);
+          const hiddenUpper = linear(gapWeights, hRanges.map((range, i) => range[gapWeights[i] > 0 ? 1 : 0]));
+          el("hidden-upper").textContent = signedFigure(hiddenUpper, figures.upper);
+          const stoppingPoint = hiddenUpper < 0 ? stopAtHidden : back < 0 ? stopAtPixels : stillOpen;
+          if (stopCaption.textContent !== stoppingPoint) stopCaption.textContent = stoppingPoint;
           const rangeRow = ["Interval arithmetic", separate, "separate"], lpRow = ["Target LP", lp, "lp"];
           const backRowLabel = ["Back-substitution bound", back, "backward"];
           drawGapRows("back-gap-rows", [rangeRow, backRowLabel], actualMaximum);
@@ -2934,9 +2956,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             ["Lower line for B", equation(hVars[1], lB >= 0 ? "=" : "≥", reluTerm("lower", bSlope ? zVars[1] : "<mn>0</mn>"))],
             ["After substitution", equation(deltaL, "≤", upperGap) + affineEquation(upperGap, backRow, pixelVars, "≈")],
           ]);
-          const compareMaxima = (label, value) => maxima(label, figures.upper(value), number(actualMaximum),
-            excessText(value - actualMaximum));
-          backCaption.textContent = compareMaxima(backLabel, back) + (back < 0 ? backClosed : backOpen);
+          el("back-excess").textContent = excessText(back - actualMaximum);
+          const backDecision = back < 0 ? backClosed : backOpen;
+          if (backCaption.textContent !== backDecision) backCaption.textContent = backDecision;
           const relaxedB = '<msub data-relu="relaxed"><mover accent="true"><mi>h</mi><mo>~</mo></mover><mi>B</mi></msub>';
           writeLines("lp-steps", [
             ["Objective", reading("Maximize the relaxed logit difference") +
@@ -2946,7 +2968,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           ]);
           const lpDecision = separate < 0 ? lpDecisions.interval : back < 0 ? lpDecisions.back :
             lpDecisions.lp;
-          lpCaption.textContent = compareMaxima(lpLabel, lp) + lpDecision;
+          el("lp-excess").textContent = excessText(lp - actualMaximum);
+          if (lpCaption.textContent !== lpDecision) lpCaption.textContent = lpDecision;
         }
 
         const limits = net.first.map((row) => {
@@ -3341,6 +3364,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             mark.dataset.tipId = control.id + "-" + color + "-threshold";
             mark.dataset.definition = method + " rules out digit 0 at ±" + number(firstOpen - Number(control.step)) +
               ". At ±" + number(firstOpen) + ", its bound first leaves a tie possible.";
+            if (control.id === "backward-budget" && color === "separate") {
+              mark.dataset.definition += " In this network the hidden-layer upper bound uses the same endpoints as interval arithmetic, so it also first allows a tie here.";
+            }
             mark.style.left = (100 * (firstOpen - Number(control.min)) / (Number(control.max) - Number(control.min))) + "%";
             mark.style.setProperty("--method-color", "var(--" + color + ")");
             marks.append(mark);
