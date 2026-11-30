@@ -1052,9 +1052,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .gap-track .separate-marker { border-radius:0; }
       .gap-track .actual-marker { border-radius: 0; transform: translate(-50%, -50%) rotate(45deg); }
       .gap-track .lp-marker { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+      .bound-excess > span:last-child { display:inline-block; min-inline-size:12ch; font-family:var(--mono); }
       .gap-rows { container-type: inline-size; }
       @container (max-width: 24rem) {
         .gap-rows > div { grid-template-columns: 1fr auto; }
+        .gap-rows strong { min-inline-size:12ch; white-space:nowrap; }
         .gap-rows .gap-track { grid-area: 2 / 1 / 3 / -1; margin-block: .5rem; }
         .gap-rows .scale-ends i { grid-column: 1 / -1; }
         .gap-rows .scale-ends span { display: none; }
@@ -1628,6 +1630,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <p class="method-reading"></p>
           </div>
           <div class="gap-rows" id="back-gap-rows" role="group" aria-label="Maximum actual logit difference over the pixel box and upper bounds from interval arithmetic and the back-substitution bound"></div>
+          <p class="bound-excess">Back-substitution upper bound minus actual maximum <span id="back-excess"></span></p>
           <p id="back-decision" aria-live="polite"></p>
           <details><summary>Show the bound equations</summary><div class="lesson-lines" id="back-steps"></div>
             <p><a href="https://arxiv.org/pdf/1811.00866#page=4">CROWN (Zhang et al., 2018, Theorem 3.2)</a> gives the backward substitution rule used here.</p>
@@ -1811,6 +1814,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </div>
           <details><summary>Show the LP equations</summary><div class="lesson-lines" id="lp-steps"></div></details>
           <div class="gap-rows" id="lp-gap-rows" role="group" aria-label="Maximum actual logit difference over the pixel box and upper bounds from interval arithmetic, back-substitution and Target LP"></div>
+          <p class="bound-excess">Target LP upper bound minus actual maximum <span id="lp-excess"></span></p>
           <p id="lp-decision" aria-live="polite"></p>
           <figcaption>A negative LP maximum proves that digit 9 wins throughout the box. A nonnegative upper bound leaves
             the target open. Finding an adversarial example requires a checked input.</figcaption>
@@ -2819,19 +2823,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const spans = number(Math.max(-lo, hi)) + " versus " + number(Math.min(-lo, hi));
           return "The " + side + " side is longer (" + spans + "), so the lower bound follows " + line + ".";
         }
+        // Reserve room for endpoints close to zero, which need more decimal places.
+        const shortSpan = 0.00001234, longSpan = 0.00005678;
         const choiceCaption = reserveBudgetCaption("b-line-choice",
-          lowerLineCaption(-1, 2, 1), lowerLineCaption(-2, 1, 0), lowerLineCaption(-1, 1, 1),
-          lowerLineCaption(0, 1, 1), lowerLineCaption(-1, 0, 0));
+          lowerLineCaption(-shortSpan, longSpan, 1), lowerLineCaption(-longSpan, shortSpan, 0),
+          lowerLineCaption(-longSpan, longSpan, 1), lowerLineCaption(shortSpan, longSpan, 1),
+          lowerLineCaption(-longSpan, -shortSpan, 0));
         const separated = "That already proves digit 9 wins throughout the box.";
         const overlap = "Those bounds leave a tie possible. The purple map compares the two scores at each allowed pixel pair.";
         const intervalSummary = (radius, bound) => "At ±" + number(radius) +
           ", the separate logit ranges give an upper bound of about " + (bound > 0 ? "+" : "") +
           figures.upper(bound) + " on the logit difference. " + (bound < 0 ? separated : overlap);
         const gapCaption = reserveBudgetCaption("gap-question", intervalSummary(0, -1), intervalSummary(0, 1));
-        const maxima = (label, bound, actual, excess) => label + " reaches " + bound +
-          " over the box. The largest actual logit difference is " + actual +
-          ". The difference between these maxima is " + excess + ". ";
-        const backLabel = "The back-substitution upper bound", lpLabel = "The Target LP upper bound";
         const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
         const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
         const stillOpen = "Both bounds allow a tie. The verifier still needs to check digit 0.";
@@ -2844,12 +2847,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           back: skipLP("The back-substitution bound"),
           lp: "The LP upper bound is negative, so digit 9 wins throughout the box.",
         };
-        function reserveMaxima(id, label, decisions) {
-          const prefix = maxima(label, number(-1), number(-1), number(1));
-          return reserveBudgetCaption(id, ...decisions.map(decision => prefix + decision));
-        }
-        const backCaption = reserveMaxima("back-decision", backLabel, [backClosed, backOpen]);
-        const lpCaption = reserveMaxima("lp-decision", lpLabel, Object.values(lpDecisions));
+        const backCaption = reserveBudgetCaption("back-decision", backClosed, backOpen);
+        const lpCaption = reserveBudgetCaption("lp-decision", ...Object.values(lpDecisions));
         function showLowerChoice(lB, uB) {
           const example = el("b-plot-range").value;
           let lo = lB, hi = uB;
@@ -2956,9 +2955,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             ["Lower line for B", equation(hVars[1], lB >= 0 ? "=" : "≥", reluTerm("lower", bSlope ? zVars[1] : "<mn>0</mn>"))],
             ["After substitution", equation(deltaL, "≤", upperGap) + affineEquation(upperGap, backRow, pixelVars, "≈")],
           ]);
-          const compareMaxima = (label, value) => maxima(label, figures.upper(value), number(actualMaximum),
-            excessText(value - actualMaximum));
-          backCaption.textContent = compareMaxima(backLabel, back) + (back < 0 ? backClosed : backOpen);
+          el("back-excess").textContent = excessText(back - actualMaximum);
+          const backDecision = back < 0 ? backClosed : backOpen;
+          if (backCaption.textContent !== backDecision) backCaption.textContent = backDecision;
           const relaxedB = '<msub data-relu="relaxed"><mover accent="true"><mi>h</mi><mo>~</mo></mover><mi>B</mi></msub>';
           writeLines("lp-steps", [
             ["Objective", reading("Maximize the relaxed logit difference") +
@@ -2968,7 +2967,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           ]);
           const lpDecision = separate < 0 ? lpDecisions.interval : back < 0 ? lpDecisions.back :
             lpDecisions.lp;
-          lpCaption.textContent = compareMaxima(lpLabel, lp) + lpDecision;
+          el("lp-excess").textContent = excessText(lp - actualMaximum);
+          if (lpCaption.textContent !== lpDecision) lpCaption.textContent = lpDecision;
         }
 
         const limits = net.first.map((row) => {
