@@ -1090,11 +1090,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
       .pixel-pair, .score-number { display:inline-block; font-family:var(--mono); white-space:nowrap; }
-      /* Size the hidden caption copy for the longest numbers. Let visible prose flow naturally. */
+      /* Allow for a pair such as (0.1234, 0.5678) and a signed bound such as −0.000002959. */
       .numeric-caption > [aria-hidden] .pixel-pair { min-inline-size:16ch; }
       .numeric-caption > [aria-hidden] .score-number { min-inline-size:12ch; }
       .numeric-caption > [aria-hidden] .range-budget { display:inline-block; min-inline-size:5ch; }
-      .range-budget { font-variant-numeric:tabular-nums; }
+      .range-budget { font-family:var(--mono); }
       .interval-net .range-number { display:inline-block; }
       #range-hidden .forward-node { container-type:inline-size; }
       @container (max-width: 20ch) {
@@ -2439,6 +2439,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         }
       }
+      // Keep punctuation next to the visible value. Only the hidden copy reserves the widest fields.
+      for (const caption of document.querySelectorAll(".numeric-caption")) {
+        const visible = document.createElement("span");
+        visible.append(...caption.childNodes);
+        const sizer = visible.cloneNode(true);
+        sizer.setAttribute("aria-hidden", "true");
+        for (const field of sizer.querySelectorAll("[id]")) field.removeAttribute("id");
+        caption.classList.add("budget-caption");
+        caption.append(visible, sizer);
+      }
       // Stack the possible wordings so the caption takes the tallest height at this width.
       function reserveBudgetCaption(id, ...forms) {
         const caption = el(id), visible = document.createElement("span");
@@ -2846,17 +2856,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lowerLineCaption(-shortSpan, longSpan, 1), lowerLineCaption(-longSpan, shortSpan, 0),
           lowerLineCaption(-longSpan, longSpan, 1), lowerLineCaption(shortSpan, longSpan, 1),
           lowerLineCaption(-longSpan, -shortSpan, 0));
-        for (const caption of document.querySelectorAll(".numeric-caption")) {
-          const visible = document.createElement("span");
-          visible.append(...caption.childNodes);
-          const sizer = visible.cloneNode(true);
-          sizer.setAttribute("aria-hidden", "true");
-          for (const field of sizer.querySelectorAll("[id]")) field.removeAttribute("id");
-          caption.classList.add("budget-caption");
-          caption.append(visible, sizer);
-        }
-        const separated = "A negative upper bound proves digit 9 wins throughout the box.";
-        const overlap = "The upper bound allows a tie. The purple map compares the two scores at each allowed pixel pair.";
+        const separated = "This upper bound is negative, so digit 9 wins throughout the box.";
+        const overlap = "This upper bound allows a tie. The purple map compares the two scores at each allowed pixel pair.";
         const gapCaption = reserveBudgetCaption("gap-question", separated, overlap);
         const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
         const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
