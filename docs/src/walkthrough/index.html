@@ -1084,8 +1084,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       #backward-objective .work-equation { display:flex; flex-wrap:wrap; justify-content:center; gap:.12em .24em; margin-block:.5rem; }
       #backward-objective .step-terms { display:contents; }
-      .logit-working > math { justify-self:stretch; }
+      /* The first substitution row is about 18em wide in Firefox. Fit it inside narrow disclosures. */
       #pixel-substitution > .aligned-work { font-size:min(1em, 5.4cqi); }
+      /* Use native MathML display="block" for centering in both Firefox and Chromium. */
       .aligned-work { margin-block:.35rem; }
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
