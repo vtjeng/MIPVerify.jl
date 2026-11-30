@@ -1090,9 +1090,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
       .pixel-pair, .score-number { display:inline-block; font-family:var(--mono); white-space:nowrap; }
-      .pixel-pair { min-inline-size:16ch; }
-      .score-number { min-inline-size:10ch; }
-      #gap-bound { min-inline-size:12ch; }
+      /* Size the hidden caption copy for the longest numbers. Let visible prose flow naturally. */
+      .numeric-caption > [aria-hidden] .pixel-pair { min-inline-size:16ch; }
+      .numeric-caption > [aria-hidden] .score-number { min-inline-size:12ch; }
+      .numeric-caption > [aria-hidden] .range-budget { display:inline-block; min-inline-size:5ch; }
       .range-budget { font-variant-numeric:tabular-nums; }
       .interval-net .range-number { display:inline-block; }
       #range-hidden .forward-node { container-type:inline-size; }
@@ -1467,7 +1468,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="toy-budget" type="range" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="toy-budget" aria-hidden="true">±0.100</output>
           </div>
-          <p id="box-description">Both pixels range over <span class="pixel-pair"></span>. Drag the slider to resize the box on both maps.</p>
+          <p class="numeric-caption" id="box-description">Both pixels range over <span class="pixel-pair"></span>. Drag the slider to resize the box on both maps.</p>
           <div class="score-maps" id="score-maps"></div>
           <div class="score-key"><span>Logit</span><span id="scale-low"></span><i aria-hidden="true"></i><span id="scale-high"></span></div>
           <p class="map-caption">Each position gives the network’s logit for one pair of pixel brightnesses.
@@ -1532,7 +1533,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <summary>Show the interval arithmetic</summary>
             <div class="lesson-lines" id="hidden-steps"></div>
             <div class="lesson-lines" id="score-steps"></div>
-            <p class="map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number score-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number pixel-pair" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number score-number" id="b-at-a-max" data-relu="actual"></span>.</p>
+            <p class="numeric-caption map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number score-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number pixel-pair" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number score-number" id="b-at-a-max" data-relu="actual"></span>.</p>
           </details>
           <figcaption><a id="interval-mnist-link" data-return-label="interval arithmetic" href="#mnist-ranges">Compare the bounds on real MNIST images.</a></figcaption>
         </figure>
@@ -1550,14 +1551,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="difference-budget" type="range" data-threshold-count="1" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="difference-budget" aria-hidden="true">±0.100</output>
           </div>
-          <p>At ±<span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
+          <p class="numeric-caption">At ±<span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
           <p id="gap-question"></p>
           <div class="paired-maps" id="paired-maps"></div>
           <p class="map-caption">Click or drag inside an outlined box, or focus a map and use the arrow keys.
             The rings mark one pixel pair. Read its logits on the maps for digits 0 and 9, then read their difference at the ring on the purple map.</p>
           <div id="paired-readout" aria-live="polite" aria-atomic="true"><strong>Actual logit difference</strong> <span id="paired-point"></span><div id="paired-values"></div></div>
           <button type="button" id="show-gap-maximum">Show largest logit difference in the box</button>
-          <p id="gap-peak">The largest actual logit difference in the box is <span class="score-number"></span> at <span class="pixel-pair"></span>. Even there, digit 0’s logit is below digit 9’s.</p>
+          <p class="numeric-caption" id="gap-peak">The largest actual logit difference in the box is <span class="score-number"></span> at <span class="pixel-pair"></span>. Even there, digit 0’s logit is below digit 9’s.</p>
         </figure>
         <div class="text">
           <div class="math-panel">
@@ -2845,8 +2846,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lowerLineCaption(-shortSpan, longSpan, 1), lowerLineCaption(-longSpan, shortSpan, 0),
           lowerLineCaption(-longSpan, longSpan, 1), lowerLineCaption(shortSpan, longSpan, 1),
           lowerLineCaption(-longSpan, -shortSpan, 0));
-        const separated = "That already proves digit 9 wins throughout the box.";
-        const overlap = "Those bounds leave a tie possible. The purple map compares the two scores at each allowed pixel pair.";
+        for (const caption of document.querySelectorAll(".numeric-caption")) {
+          const visible = document.createElement("span");
+          visible.append(...caption.childNodes);
+          const sizer = visible.cloneNode(true);
+          sizer.setAttribute("aria-hidden", "true");
+          for (const field of sizer.querySelectorAll("[id]")) field.removeAttribute("id");
+          caption.classList.add("budget-caption");
+          caption.append(visible, sizer);
+        }
+        const separated = "A negative upper bound proves digit 9 wins throughout the box.";
+        const overlap = "The upper bound allows a tie. The purple map compares the two scores at each allowed pixel pair.";
         const gapCaption = reserveBudgetCaption("gap-question", separated, overlap);
         const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
         const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
