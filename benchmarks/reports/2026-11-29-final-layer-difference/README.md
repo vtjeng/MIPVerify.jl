@@ -1,9 +1,10 @@
 # Checking the score difference at the last hidden layer
 
-The verifier already computes a range for each hidden output. This experiment asks how much time it
-can save by using those ranges to rule out a rival before continuing its backward pass to the
-pixels. We measured the first 100 WK17a and first 12 RSL18a MNIST test images through the public
-feasibility API.
+For each correctly classified image, the verifier checks nine other digits against the true digit.
+Each competing digit is a rival. The verifier already knows a range for each hidden output. We
+measured whether using those ranges to rule out a rival saves the time required to propagate its
+score difference back to the pixels. We measured the first 100 WK17a and first 12 RSL18a MNIST test
+images through the public feasibility API.
 
 On WK17a the check saved 11.24% ± 0.50 percentage points (7.28 → 6.47 seconds). It reduced time on
 95 of the 100 images. On RSL18a the measured saving of 0.06% was within the 0.11 percentage-point
@@ -44,8 +45,8 @@ timings chiefly describe screening.
 
 The baseline propagates each pair’s score difference back to the pixels. The difference check starts
 with the same difference and bounds it over the last hidden layer’s outputs. If that rules out the
-rival, it skips the earlier layers. If the rival survives, it reuses the weights and bias from that
-first step.
+rival, it skips the earlier layers. If the rival survives, it continues from the combined
+coefficients and intercept computed in that first step.
 
 The earlier
 [per-rival study](https://github.com/vtjeng/MIPVerify.jl/blob/4f2df476920388eb187d4854df021fa1d13e45a8/benchmarks/score_range_study/README.md)

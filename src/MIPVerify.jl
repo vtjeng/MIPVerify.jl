@@ -317,7 +317,7 @@ check unless they implement `verify_perturbation_witness`.
     classes. For each pair, it first bounds the score difference over the last hidden layer’s output ranges,
     or over the pixels for a network with no hidden layers.
     A finite upper bound below the requested margin rules out the target. Otherwise the screen
-    continues the backward pass to the pixels when there are hidden layers.
+    continues through the hidden layers to the pixels and applies the same margin test there.
     If the original prediction is already a target and `solve_if_predicted_in_targeted=true`
     (the default), the verifier skips screening and builds the solver model. A checked witness meets the requested margin against every non-target on one input.
     When screening settles a case, `:VerificationSource` records `:backward_bound`, `:corner`,

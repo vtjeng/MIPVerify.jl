@@ -158,7 +158,8 @@ function upper_at_box(coeff, intercept, lo, hi)
 end
 
 """
-Bound the affine objective `coeff' * z + intercept` over the pixel box, where `z` holds the outputs of stage `last`.
+Return an affine function of the pixels that bounds `coeff' * z + intercept` from above over the pixel box.
+Here `z` holds the outputs of stage `last`.
 
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine

@@ -88,7 +88,7 @@ end
         ]
         x = [0.5] # Centered box avoids clipping when checking exact extrema.
         upper = margin_bounds(s, x, 1)[2]
-        # Compare against the exact public box for the Float64 radius used by margin_bounds.
+        # Compute the exact maximum over the pixel interval for the Float64 radius used by margin_bounds.
         radius = 0.1
         r = Rational{BigInt}(radius)
         exact = exact_breakpoints(s, 1//2 - r, 1//2 + r)
