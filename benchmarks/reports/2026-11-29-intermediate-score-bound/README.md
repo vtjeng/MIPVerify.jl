@@ -49,16 +49,16 @@ On the first 100 WK17a test images, mean total time went from 6.700 to 6.752 sec
 time, baseline repeat spread 0.22 percentage points). On the first 12 RSL18a images it went from
 730.813 to 730.907 seconds (0.01% more time, baseline repeat spread 0.02 percentage points).
 
-| Network | Images                   | Count | Baseline repeats (s) | Extra check repeats (s) | After / before | Change in time ± baseline spread |
-| ------- | ------------------------ | ----- | -------------------- | ----------------------- | -------------- | -------------------------------- |
-| WK17a   | All                      | 100   | 6.692, 6.707         | 6.761, 6.742            | 1.0078         | +0.78% ± 0.22 pp                 |
-| WK17a   | No model                 | 99    | 6.252, 6.256         | 6.319, 6.293            | 1.0084         | +0.84% ± 0.05 pp                 |
-| WK17a   | Built model              | 1     | 0.440, 0.452         | 0.442, 0.449            | 0.9996         | -0.04% ± 2.62 pp                 |
-| WK17a   | Additional check reached | 23    | 1.858, 1.897         | 1.890, 1.899            | 1.0093         | +0.93% ± 2.06 pp                 |
-| WK17a   | Additional check skipped | 77    | 4.834, 4.811         | 4.871, 4.843            | 1.0072         | +0.72% ± 0.49 pp                 |
-| RSL18a  | All                      | 12    | 730.871, 730.756     | 730.817, 730.998        | 1.0001         | +0.01% ± 0.02 pp                 |
-| RSL18a  | No model                 | 6     | 0.055, 0.055         | 0.056, 0.055            | 1.0005         | +0.05% ± 0.34 pp                 |
-| RSL18a  | Built model              | 6     | 730.815, 730.701     | 730.761, 730.943        | 1.0001         | +0.01% ± 0.02 pp                 |
+| Network | Images                   | Count | Baseline repeats (s) | Extra check repeats (s) | After / before | Change in time ± baseline repeat spread |
+| ------- | ------------------------ | ----- | -------------------- | ----------------------- | -------------- | --------------------------------------- |
+| WK17a   | All                      | 100   | 6.692, 6.707         | 6.761, 6.742            | 1.0078         | +0.78% ± 0.22 pp                        |
+| WK17a   | No model                 | 99    | 6.252, 6.256         | 6.319, 6.293            | 1.0084         | +0.84% ± 0.05 pp                        |
+| WK17a   | Built model              | 1     | 0.440, 0.452         | 0.442, 0.449            | 0.9996         | -0.04% ± 2.62 pp                        |
+| WK17a   | Additional check reached | 23    | 1.858, 1.897         | 1.890, 1.899            | 1.0093         | +0.93% ± 2.06 pp                        |
+| WK17a   | Additional check skipped | 77    | 4.834, 4.811         | 4.871, 4.843            | 1.0072         | +0.72% ± 0.49 pp                        |
+| RSL18a  | All                      | 12    | 730.871, 730.756     | 730.817, 730.998        | 1.0001         | +0.01% ± 0.02 pp                        |
+| RSL18a  | No model                 | 6     | 0.055, 0.055         | 0.056, 0.055            | 1.0005         | +0.05% ± 0.34 pp                        |
+| RSL18a  | Built model              | 6     | 730.815, 730.701     | 730.761, 730.943        | 1.0001         | +0.01% ± 0.02 pp                        |
 
 In the WK17a timing sample, 23 images reached the new check, for 58 pairs. All 58 continued to the
 pixels. The other 77 images also took slightly longer in aggregate, so the overall difference cannot
@@ -68,9 +68,10 @@ of bound-solver calls on both classifiers.
 
 Each repeat sums wall time over the images in that row. The two model rows partition the totals by
 whether the baseline built a solver model. The last two WK17a rows partition the same 100 images by
-whether any rival reached the added check. Positive changes mean the extra check took longer. The ±
-term is the absolute difference between baseline repeat totals divided by their mean, in percentage
-points.
+whether any rival reached the added check. Change in time is the percentage change in the mean
+repeat total from the baseline to the extra-check version. Positive changes mean the extra check
+took longer. The ± term is the absolute difference between baseline repeat totals divided by their
+mean, in percentage points.
 
 | Network | Faster / slower images | 10th percentile | Median | 90th percentile |
 | ------- | ---------------------- | --------------- | ------ | --------------- |

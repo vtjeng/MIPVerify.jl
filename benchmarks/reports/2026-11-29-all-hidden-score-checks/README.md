@@ -59,16 +59,16 @@ tightening limit was 20 seconds. Six of the 12 RSL18a images reached the final s
 both revisions. RSL18a measures the cost of changing the common implementation on a one-hidden-layer
 model. The study covers up to three hidden layers.
 
-| Network | Images                   | Count | Baseline repeats (s) | All hidden layers, repeats (s) | After / before | Change in time ± baseline spread |
-| ------- | ------------------------ | ----- | -------------------- | ------------------------------ | -------------- | -------------------------------- |
-| WK17a   | All                      | 100   | 6.786, 6.801         | 6.769, 6.872                   | 1.0040         | +0.40% ± 0.22 pp                 |
-| WK17a   | No model                 | 99    | 6.250, 6.267         | 6.238, 6.322                   | 1.0034         | +0.34% ± 0.28 pp                 |
-| WK17a   | Built model              | 1     | 0.536, 0.533         | 0.531, 0.550                   | 1.0115         | +1.15% ± 0.48 pp                 |
-| WK17a   | Additional check reached | 23    | 1.942, 1.920         | 1.930, 1.970                   | 1.0100         | +1.00% ± 1.16 pp                 |
-| WK17a   | Additional check skipped | 77    | 4.843, 4.881         | 4.838, 4.902                   | 1.0017         | +0.17% ± 0.77 pp                 |
-| RSL18a  | All                      | 12    | 730.725, 730.705     | 731.087, 730.762               | 1.0003         | +0.029% ± 0.003 pp               |
-| RSL18a  | No model                 | 6     | 0.056, 0.056         | 0.055, 0.055                   | 0.9879         | -1.21% ± 0.28 pp                 |
-| RSL18a  | Built model              | 6     | 730.669, 730.649     | 731.032, 730.706               | 1.0003         | +0.029% ± 0.003 pp               |
+| Network | Images                   | Count | Baseline repeats (s) | All hidden layers, repeats (s) | After / before | Change in time ± baseline repeat spread |
+| ------- | ------------------------ | ----- | -------------------- | ------------------------------ | -------------- | --------------------------------------- |
+| WK17a   | All                      | 100   | 6.786, 6.801         | 6.769, 6.872                   | 1.0040         | +0.40% ± 0.22 pp                        |
+| WK17a   | No model                 | 99    | 6.250, 6.267         | 6.238, 6.322                   | 1.0034         | +0.34% ± 0.28 pp                        |
+| WK17a   | Built model              | 1     | 0.536, 0.533         | 0.531, 0.550                   | 1.0115         | +1.15% ± 0.48 pp                        |
+| WK17a   | Additional check reached | 23    | 1.942, 1.920         | 1.930, 1.970                   | 1.0100         | +1.00% ± 1.16 pp                        |
+| WK17a   | Additional check skipped | 77    | 4.843, 4.881         | 4.838, 4.902                   | 1.0017         | +0.17% ± 0.77 pp                        |
+| RSL18a  | All                      | 12    | 730.725, 730.705     | 731.087, 730.762               | 1.0003         | +0.029% ± 0.003 pp                      |
+| RSL18a  | No model                 | 6     | 0.056, 0.056         | 0.055, 0.055                   | 0.9879         | -1.21% ± 0.28 pp                        |
+| RSL18a  | Built model              | 6     | 730.669, 730.649     | 731.032, 730.706               | 1.0003         | +0.029% ± 0.003 pp                      |
 
 Each repeat sums wall time over the indicated images. Positive changes mean the all-layer version
 took longer. The ± term describes the spread of the two baseline totals as a percentage of their
@@ -124,8 +124,8 @@ We took 30 measurements after warm-up with Julia 1.12.6.
 
 We recommend making early exits the default. The implementation uses one backward loop for all
 supported depths, and a surviving pair reuses its coefficients all the way to the pixels. The
-isolated timings put the net scan cost at about 40 ms across the 2,000 WK17a images on the test
-machine. For each classifier the two all-layer repeats differed by more than the mean difference
+isolated timings put the net scan cost at about 40 ms across the 2,000 WK17a images on the local
+i7-8700K. For each classifier the two all-layer repeats differed by more than the mean difference
 between revisions. Any performance benefit on a deeper trained network remains unmeasured.
 
 ## Reproduction
