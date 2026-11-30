@@ -125,8 +125,8 @@ We took 30 measurements after warm-up with Julia 1.12.6.
 We recommend making early exits the default. The implementation uses one backward loop for all
 supported depths, and a surviving pair reuses its coefficients all the way to the pixels. The
 isolated timings put the net scan cost at about 40 ms across the 2,000 WK17a images on the test
-machine. The public API timings varied by more than the observed mean differences between revisions.
-Any performance benefit on a deeper trained network remains unmeasured.
+machine. For each classifier the two all-layer repeats differed by more than the mean difference
+between revisions. Any performance benefit on a deeper trained network remains unmeasured.
 
 ## Reproduction
 
