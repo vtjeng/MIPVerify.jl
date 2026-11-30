@@ -22,6 +22,18 @@ TestHelpers.@timed_testset "unit.jl" begin
     # Three one-pixel samples exercise index validation without loading the full MNIST set.
     dataset = MIPVerify.LabelledImageDataset(zeros(3, 1, 1, 1), zeros(Int, 3))
 
+    @testset "batch result filenames at the same timestamp" begin
+        # Both saves see exactly the same millisecond, as in the reported overwrite.
+        timestamp = MIPVerify.DateTime(2026, 11, 28, 12, 34, 56, 789)
+        first_name = MIPVerify.batch_result_filename(timestamp)
+        second_name = MIPVerify.batch_result_filename(timestamp)
+        @test first_name != second_name
+        for name in (first_name, second_name)
+            @test startswith(name, "2026-11-28T12.34.56.789_")
+            @test endswith(name, ".mat")
+        end
+    end
+
     @testset "BatchRunParameters" begin
         brp = BatchRunParameters(Sequential([], "name"), UnrestrictedPerturbationFamily(), 1)
         @testset "Base.show" begin

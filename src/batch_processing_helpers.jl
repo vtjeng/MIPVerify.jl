@@ -1,6 +1,7 @@
 export batch_find_untargeted_attack
 
 using DelimitedFiles, Dates, DataFrames, CSV, MathOptInterface
+using UUIDs: uuid4
 
 @enum SolveRerunOption never = 1 always = 2 resolve_ambiguous_cases = 3 refine_insecure_cases = 4 retarget_infeasible_cases =
     5
@@ -132,8 +133,9 @@ function is_infeasible(status::AbstractString)::Bool
     return status == string(MathOptInterface.INFEASIBLE)
 end
 
-function get_uuid()::String
-    Dates.format(now(), "yyyy-mm-ddTHH.MM.SS.sss")
+function batch_result_filename(timestamp::DateTime)::String
+    prefix = Dates.format(timestamp, "yyyy-mm-ddTHH.MM.SS.sss")
+    return "$(prefix)_$(uuid4()).mat"
 end
 
 function generate_csv_summary_line(
@@ -326,8 +328,7 @@ function save_to_disk(
 )
     if haskey(d, :SolveStatus)
         r = extract_results_for_save(d)
-        results_file_uuid = get_uuid()
-        results_file_relative_path = joinpath(results_dir, "$(results_file_uuid).mat")
+        results_file_relative_path = joinpath(results_dir, batch_result_filename(now()))
         results_file_path = joinpath(main_path, results_file_relative_path)
         summary_line = generate_csv_summary_line(sample_number, results_file_relative_path, r)
 
