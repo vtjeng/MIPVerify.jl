@@ -149,10 +149,10 @@ function backward_relu!(coeff, intercept, lo, hi)
     return intercept
 end
 
-function upper_at_box(coeff, intercept, lo, hi)
+function upper_at_box(coeff, intercept, lo, hi, activation = identity)
     for (i, a) in enumerate(coeff)
         iszero(a) && continue
-        intercept = nextfloat(fma(a, a > 0 ? hi[i] : lo[i], intercept))
+        intercept = nextfloat(fma(a, activation(a > 0 ? hi[i] : lo[i]), intercept))
     end
     return intercept
 end
@@ -603,7 +603,17 @@ function screen_margin(stages, hidden, reference, target, hidden_box, input_box,
     isfinite(upper) && upper < margin && return nothing, upper
 
     intercept = backward_relu!(coeff, intercept, last(hidden)...)
-    plane, intercept = backward_plane(stages, length(hidden), coeff, hidden; intercept)
+    stage = length(hidden)
+    if stage > 1
+        # Test the difference over the preceding hidden layer before relaxing its ReLU.
+        lo, hi = hidden[stage-1]
+        coeff, intercept = backward_affine!(similar(lo), stages[stage], coeff, intercept)
+        upper = upper_at_box(coeff, intercept, lo, hi, x -> max(0.0, x))
+        isfinite(upper) && upper < margin && return nothing, upper
+        intercept = backward_relu!(coeff, intercept, lo, hi)
+        stage -= 1
+    end
+    plane, intercept = backward_plane(stages, stage, coeff, hidden; intercept)
     return plane, upper_at_box(plane, intercept, input_box...)
 end
 

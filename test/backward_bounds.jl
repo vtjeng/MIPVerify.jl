@@ -94,6 +94,27 @@ using MIPVerify
         @test result.bounds[3] >= 3.75
         @test result.corners[3] == corners[3] == [true]
     end
+    @testset "Stop at the preceding hidden layer when two copies cancel" begin
+        # Copy one varying ReLU output into both logits via two active hidden units.
+        # Their separate ranges allow a lead of 1, but their difference is zero.
+        copies = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([1.0], 1, 1), [0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear(reshape([1.0, 1.0], 1, 2), [1.0, 1.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear([1.0 0.0; 0.0 1.0], zeros(2)),
+            ],
+            "two copies",
+        )
+        stages = BB.compile_stages(copies, (1,))
+        hidden, lo, hi = BB.hidden_bounds(stages, [0.5]; radius = 0.5)
+        last_box = (max.(0, hidden[end][1]), max.(0, hidden[end][2]))
+        # A quarter-point lead lies between the true gap and the last hidden bound.
+        plane, upper = BB.screen_margin(stages, hidden, 1, 2, last_box, (lo, hi), 0.25)
+        @test 0 <= upper < 0.25
+        @test isnothing(plane)
+    end
     # At a zero radius, class 3 wins but the requested class 2 strictly loses.
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0
