@@ -603,6 +603,7 @@ end
 
 function screen_margin(stages, hidden, reference, target, input_box, margin)
     objective = margin_objective(stages, reference, target)
+    # An early exit returns the bound itself. A pixel plane comes with its intercept.
     plane, value = backward_plane(stages, length(stages), objective, hidden; margin)
     isnothing(plane) && return nothing, value
     return plane, upper_at_box(plane, value, input_box...)
