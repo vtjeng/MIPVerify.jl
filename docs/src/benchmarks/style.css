@@ -71,8 +71,7 @@ footer a {
 .charthead,
 .inspecthead,
 .caption,
-.runfoot,
-footer {
+.runfoot {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -321,13 +320,10 @@ code {
   font-size: 0.85rem;
   margin-bottom: 4px;
 }
-.runfoot,
-footer {
+.runfoot {
   justify-content: flex-start;
   font-size: 0.86rem;
   color: var(--muted);
-}
-.runfoot {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
@@ -352,10 +348,7 @@ footer {
   border-top: 1px solid var(--line);
   margin: 8px 0 24px;
   padding-top: 16px;
-  justify-content: space-between;
-}
-#status {
-  font-size: 0.82rem;
+  text-align: right;
 }
 @media (max-width: 670px) {
   .edition {
