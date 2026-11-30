@@ -1,9 +1,11 @@
 # Which bound is tighter for a hidden neuron?
 
-Keep the forward interval when tightening hidden-neuron bounds. On the first 100 MNIST test images
-at pixel radius 0.1, the backward pass usually gave the tighter endpoint for WK17a. The forward
-interval still won 22 upper and 65 lower comparisons in its second convolution. On RSL18a, the only
-hidden layer takes the pixels as its inputs, so the verifier uses the forward interval alone.
+Keep the forward interval when tightening hidden-neuron bounds, as is the status quo at
+[`48d4cb9`](https://github.com/vtjeng/MIPVerify.jl/blob/48d4cb9b5fa3288f191e9c5527f20bed23e5c7f4/src/backward_bounds.jl#L243-L258).
+On the first 100 MNIST test images at pixel radius 0.1, the backward pass usually gave the tighter
+endpoint for WK17a. The forward interval still won 22 upper and 65 lower comparisons in its second
+convolution. On RSL18a, the only hidden layer takes the pixels as its inputs, so the verifier uses
+the forward interval alone.
 
 ## Endpoint comparisons
 
