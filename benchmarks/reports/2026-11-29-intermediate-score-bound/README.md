@@ -21,17 +21,17 @@ the same coefficients. RSL18a has one hidden layer, so it has no additional chec
 
 We checked all nine rivals of each correctly classified image among the first 2,000 WK17a and 100
 RSL18a test images. For each pair that reached the additional check, the diagnostic also computed
-the pixel bound, even if an early exit was possible. It compared the candidate’s returned bound and
-whether it supplied a affine function of the pixels against these calculations. All 18,441 pairs
-reproduced the
+the pixel bound, even if an early exit was possible. For every pair, the diagnostic checked the
+bound returned by the experimental solver and verified that only pairs reaching the pixels received
+pixel coefficients. All 18,441 pairs reproduced the
 [previous study’s last-hidden-layer and pixel bounds](https://github.com/vtjeng/MIPVerify.jl/blob/4f2df476920388eb187d4854df021fa1d13e45a8/benchmarks/score_range_study/rival-bounds.csv.gz)
 exactly. [Bounds by image and rival](bounds.csv.gz)
 
 The intermediate bound improved on the last-hidden-layer bound for 25 of the 1,251 pairs. Only three
-crossed below zero: digit 0 competing with digit 8 on MNIST test images 543, 607 and 1471 (one-based
-indices). The pixel bound was at least as tight as the intermediate bound on every tested pair. The
-three early exits saved the rest of a backward pass for those pairs. They added no robustness
-certificates.
+crossed below zero. All three had the same rival, digit 0, and true label, digit 8. They were MNIST
+test images 543, 607 and 1471 (one-based indices). The pixel bound was at least as tight as the
+intermediate bound on every tested pair. The three early exits saved the rest of a backward pass for
+those pairs. They added no robustness certificates.
 
 These results concern the second convolution and the two networks at this pixel budget. They give
 little reason to add a check at every layer. We did not test the first convolution.
