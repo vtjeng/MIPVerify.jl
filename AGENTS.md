@@ -42,6 +42,10 @@ For failures unrelated to the PR's changes:
 When a PR changes verification (solve) or CI performance, append a row to the matching section of
 PERFORMANCE.md in the same PR, with the measured impact and an evidence link.
 
+When opening or updating a PR with measured verification or solver performance changes, add the
+`verification-performance` label. Include benchmarked alternatives even when the optimization is not
+adopted. Verify the label is present on GitHub before handing off the PR.
+
 ## Paired benchmark report comments
 
 Before writing or editing a paired benchmark report PR comment, read benchmarks/REPORT_TEMPLATE.md
