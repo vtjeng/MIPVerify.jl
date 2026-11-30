@@ -1,0 +1,57 @@
+name: Intermediate hidden-layer score bound experiment
+on:
+  push:
+    branches: [codex/measure-intermediate-score-bound]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      LANE: ${{ matrix.lane }}
+      JULIA_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12.6'
+      - name: Prepare matched environments
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/baseline" da894a693b7f289a42f6986723b2a988bff72b4a
+          git worktree add --detach "$RUNNER_TEMP/intermediate" 32939a5591a0b5d97a144629220715f1855193a7
+          for arm in baseline intermediate; do
+            project="$RUNNER_TEMP/$arm/benchmarks"
+            gzip -dc benchmarks/intermediate_score_study/Manifest.toml.gz | sed 's@path = "../checkout"@path = ".."@' > "$project/Manifest.toml"
+            julia --project="$project" -e 'using Pkg; Pkg.instantiate(); using MIPVerify, HiGHS; @assert realpath(pkgdir(MIPVerify)) == realpath(joinpath(dirname(Base.active_project()),".."))'
+          done
+      - name: Run paired public API timings
+        run: |
+          mkdir output
+          core=$(python3 -c 'import os;print(min(os.sched_getaffinity(0)))')
+          order=(baseline intermediate)
+          if ((LANE % 2 == 0)); then order=(intermediate baseline); fi
+          for rep in 1 2; do
+            for pos in 0 1; do
+              idx=$pos
+              if ((rep == 2)); then idx=$((1 - pos)); fi
+              arm=${order[$idx]}
+              taskset -c "$core" julia --project="$RUNNER_TEMP/$arm/benchmarks" benchmarks/intermediate_score_study/measure.jl "$core" "$LANE" 12 "$arm" "$rep" "output/$LANE-$rep-$arm.csv"
+            done
+          done
+      - name: Compare rival bounds against the full pixel bound
+        run: |
+          julia --project="$RUNNER_TEMP/intermediate/benchmarks" benchmarks/intermediate_score_study/bounds.jl "$LANE" 12 "output/bounds-$LANE.csv"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pairs-${{ matrix.lane }}
+          path: output
