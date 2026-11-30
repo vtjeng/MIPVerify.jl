@@ -133,11 +133,6 @@ function is_infeasible(status::AbstractString)::Bool
     return status == string(MathOptInterface.INFEASIBLE)
 end
 
-function batch_result_filename(timestamp::DateTime)::String
-    prefix = Dates.format(timestamp, "yyyy-mm-ddTHH.MM.SS.sss")
-    return "$(prefix)_$(uuid4()).mat"
-end
-
 function generate_csv_summary_line(
     sample_number::Integer,
     results_file_relative_path::String,
@@ -314,21 +309,25 @@ function initialize_batch_solve(
 end
 
 """
-    save_to_disk(sample_number, main_path, results_dir, summary_file_path, result)
+    save_to_disk(sample_number, main_path, results_dir, summary_file_path, result; timestamp = now())
 
 Persist one batch result and append its summary row. Completed verification results write a MAT
-file and store its relative path. An original-input fast path appends only the CSV row.
+file and store its relative path. The filename combines a local timestamp with a fresh UUIDv4
+so results saved in the same millisecond have separate files. An original-input fast path appends
+only the CSV row.
 """
 function save_to_disk(
     sample_number::Integer,
     main_path::String,
     results_dir::String,
     summary_file_path::String,
-    d::Dict,
+    d::Dict;
+    timestamp::DateTime = now(),
 )
     if haskey(d, :SolveStatus)
         r = extract_results_for_save(d)
-        results_file_relative_path = joinpath(results_dir, batch_result_filename(now()))
+        prefix = Dates.format(timestamp, "yyyy-mm-ddTHH.MM.SS.sss")
+        results_file_relative_path = joinpath(results_dir, "$(prefix)_$(uuid4()).mat")
         results_file_path = joinpath(main_path, results_file_relative_path)
         summary_line = generate_csv_summary_line(sample_number, results_file_relative_path, r)
 
