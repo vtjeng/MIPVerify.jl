@@ -128,7 +128,7 @@
       else showCoefficientText(output, c, value => {
         const bound = value > 0 ? valueMarkup("upper", upper(z)) : "<mn>" + figures.upper(value * lower(z)) + "</mn>";
         const weight = value === 1 ? "<mo>+</mo>" : value === -1 ? "<mo>−</mo>" : "<mn>0</mn>";
-        return relaxedRange + " · " + math(weight + relaxedTerm + "<mo>≤</mo>" + bound);
+        return relaxedRange + "<br>" + math(weight + relaxedTerm + "<mo>≤</mo>" + bound);
       });
       svg.setAttribute("aria-label", panel.querySelector("h4").textContent + ". " + actual +
         ". The relaxation permits outputs from " + figures.lower(lower(z)) + " to " + figures.upper(upper(z)) + "." +

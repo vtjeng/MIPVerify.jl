@@ -962,7 +962,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       #surface-layers legend { font-weight:650; margin-bottom:.35rem; }
       #surface-layers label { display:inline-flex; align-items:center; gap:.35rem; font-size:.88rem; cursor:pointer; }
       #surface-layers input { accent-color:var(--layer); margin:0; }
-      #surface-layers output { font: .82rem var(--mono); }
+      #surface-layers output { min-inline-size:11ch; font: .82rem var(--mono); }
       .corner-images { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-block:1rem; }
       .corner-images > div { display:grid; grid-row:span 2; grid-template-rows:subgrid; row-gap:0; }
       .corner-images strong { line-height:1.25; overflow-wrap:anywhere; }
@@ -1074,6 +1074,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .work-equation > math:nth-child(2) { justify-self:center; }
       .step-terms { display:flex; flex-wrap:wrap; align-items:baseline; gap:.12em .24em; }
       .lesson-lines small { grid-column:2/-1; font:.92rem/1.45 var(--sans); color:var(--muted); }
+      @container (max-width: 27rem) {
+        #back-steps .step-terms { flex-direction:column; }
+      }
       .lesson-figure details { container-type:inline-size; }
       @container (max-width:34rem) {
         .lesson-lines { grid-template-columns:max-content auto minmax(0,1fr); }
@@ -1086,7 +1089,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
+      .pixel-pair, .score-number { display:inline-block; font-family:var(--mono); white-space:nowrap; }
+      .pixel-pair { min-inline-size:16ch; }
+      .score-number { min-inline-size:10ch; }
+      .range-budget { font-variant-numeric:tabular-nums; }
       .interval-net .range-number { display:inline-block; }
+      #range-hidden .forward-node { container-type:inline-size; }
+      @container (max-width: 20ch) {
+        #range-hidden .range-number + .range-number { display:block; }
+      }
       #ranges .range-number { font-family:var(--mono); white-space:nowrap; }
       .interval-net .extent { display:block; position:relative; height:.4rem; margin:.35rem .45rem; background:var(--soft); }
       .interval-net .extent::before { content:""; position:absolute; left:var(--start); width:calc(var(--end) - var(--start)); min-width:2px; height:100%; background:var(--separate); }
@@ -1270,7 +1281,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       :is(.logit-working, .aligned-work) mtd { padding: .14em 0; text-align: left; }
       :is(.logit-working, .aligned-work) mtd:first-child { text-align: right; }
       :is(.logit-working, .aligned-work) mtd:nth-child(2) { padding-inline: .24em; text-align: center; }
-      .logit-working mtr:has(#interlude-upper-factor) mtd { height: 1.7em; }
+      .logit-working mtr:has(#interlude-upper-factor, #interlude-rival-factor) mtd { height: 1.7em; }
       .logit-conclusion { border-top: 1px solid var(--rule); padding-top: .5rem; }
       .logit-conclusion h4 { margin: 0 0 .2rem; font: 600 .85rem/1.4 var(--sans); }
       .case-equation .math-row {
@@ -1332,11 +1343,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       #relu-geometry > summary .topic-heading { display:inline; }
       .geometry-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1.2rem; margin:1rem 0; }
       .geometry-controls label { display:flex; align-items:center; gap:.5rem; }
+      .geometry-controls output { min-inline-size:15em; }
       .geometry-controls output, .geometry-grid output { font: .93rem/1.5 var(--sans); }
       .lesson-evidence { max-width: 46rem; margin: 1rem 0; }
       .lesson-evidence > summary { color: var(--deep); cursor: pointer; font-weight: 650; }
       .geometry-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1.2rem; }
-      .adaptive-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
       .adaptive-pair > div { display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0; }
       .adaptive-pair .alternative-line { background:var(--soft); color:var(--muted); }
       .adaptive-pair .alternative-line svg { opacity:.75; }
@@ -1454,7 +1466,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="toy-budget" type="range" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="toy-budget" aria-hidden="true">±0.100</output>
           </div>
-          <p id="box-description"></p>
+          <p id="box-description">Both pixels range over <span class="pixel-pair"></span>. Drag the slider to resize the box on both maps.</p>
           <div class="score-maps" id="score-maps"></div>
           <div class="score-key"><span>Logit</span><span id="scale-low"></span><i aria-hidden="true"></i><span id="scale-high"></span></div>
           <p class="map-caption">Each position gives the network’s logit for one pair of pixel brightnesses.
@@ -1519,7 +1531,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <summary>Show the interval arithmetic</summary>
             <div class="lesson-lines" id="hidden-steps"></div>
             <div class="lesson-lines" id="score-steps"></div>
-            <p class="map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number" id="b-at-a-max" data-relu="actual"></span>.</p>
+            <p class="map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number score-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number pixel-pair" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number score-number" id="b-at-a-max" data-relu="actual"></span>.</p>
           </details>
           <figcaption><a id="interval-mnist-link" data-return-label="interval arithmetic" href="#mnist-ranges">Compare the bounds on real MNIST images.</a></figcaption>
         </figure>
@@ -1537,13 +1549,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="difference-budget" type="range" data-threshold-count="1" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="difference-budget" aria-hidden="true">±0.100</output>
           </div>
+          <p>At ±<span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
           <p id="gap-question"></p>
           <div class="paired-maps" id="paired-maps"></div>
           <p class="map-caption">Click or drag inside an outlined box, or focus a map and use the arrow keys.
             The rings mark one pixel pair. Read its logits on the maps for digits 0 and 9, then read their difference at the ring on the purple map.</p>
           <div id="paired-readout" aria-live="polite" aria-atomic="true"><strong>Actual logit difference</strong> <span id="paired-point"></span><div id="paired-values"></div></div>
           <button type="button" id="show-gap-maximum">Show largest logit difference in the box</button>
-          <p id="gap-peak"></p>
+          <p id="gap-peak">The largest actual logit difference in the box is <span class="score-number"></span> at <span class="pixel-pair"></span>. Even there, digit 0’s logit is below digit 9’s.</p>
         </figure>
         <div class="text">
           <div class="math-panel">
@@ -1754,7 +1767,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                   </mtable></math>
                 </div>
               </div>
-              <p><span id="interlude-verdict">This bound leaves a tie open.</span></p>
+              <p id="interlude-verdict">This bound leaves a tie open.</p>
             </section>
           </div>
           <p>In the two-pixel network above, both directions give the same bound. Neuron B enters digit 0’s score with weight −0.0408 and digit 9’s with +0.0103. Bounding the first score from above and the second from below uses B’s lower line both times. Back-substitution combines the weights to get −0.0511 and uses that same line. Both calculations also use A’s upper line. The forward calculation preserves this agreement by keeping the bounds as functions of the same two pixels until it subtracts them, then maximizing the difference.</p>
@@ -2450,6 +2463,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return "One copy of h(z) cancels. The remaining weight is positive, so use the upper line.";
         }
         const explanation = reserveBudgetCaption("interlude-cancellation", ...[0, 0.5, 1, 2].map(cancellation));
+        const excludesTie = "This bound rules out a tie.", allowsTie = "This bound leaves a tie open.";
+        const verdict = reserveBudgetCaption("interlude-verdict", excludesTie, allowsTie);
         // Use an exact factor in the product, including when the chart readout rounds up.
         function showFactor(id, numerator, denominator) {
           const factor = el(id);
@@ -2500,8 +2515,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el("interlude-lower-point").setAttribute("y", plotY(z));
           el("interlude-z-value").value = format(z, 2);
           for (const number of numbers) number.textContent = values[number.dataset.interlude];
-          el("interlude-verdict").textContent = bound < 0
-            ? "This bound rules out a tie." : "This bound leaves a tie open.";
+          verdict.textContent = bound < 0 ? excludesTie : allowsTie;
         }
         slider.addEventListener("input", update);
         weightSlider.addEventListener("input", update);
@@ -2832,10 +2846,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lowerLineCaption(-longSpan, -shortSpan, 0));
         const separated = "That already proves digit 9 wins throughout the box.";
         const overlap = "Those bounds leave a tie possible. The purple map compares the two scores at each allowed pixel pair.";
-        const intervalSummary = (radius, bound) => "At ±" + number(radius) +
-          ", the separate logit ranges give an upper bound of about " + (bound > 0 ? "+" : "") +
-          figures.upper(bound) + " on the logit difference. " + (bound < 0 ? separated : overlap);
-        const gapCaption = reserveBudgetCaption("gap-question", intervalSummary(0, -1), intervalSummary(0, 1));
+        const gapCaption = reserveBudgetCaption("gap-question", separated, overlap);
         const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
         const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
         const stillOpen = "Both bounds allow a tie. The verifier still needs to check digit 0.";
@@ -2904,8 +2915,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             control.parentElement.querySelector(".budget-value").textContent = "±" + digits;
           }
           const bounds = intervalText([lo, hi]);
-          el("box-description").textContent = "Both pixels range over " + bounds + ". Drag the slider to resize the box on both maps.";
-          gapCaption.textContent = intervalSummary(radius, separate);
+          el("box-description").querySelector(".pixel-pair").textContent = bounds;
+          el("gap-budget").textContent = digits;
+          el("gap-bound").textContent = signedFigure(separate, figures.upper);
+          const gapDecision = separate < 0 ? separated : overlap;
+          if (gapCaption.textContent !== gapDecision) gapCaption.textContent = gapDecision;
           const shown = drawScoreMaps(lo, hi);
           el("actual-comparison").textContent = "Digit 0’s highest logit in this box is " + number(shown[1].max) +
             ". Even digit 9’s lowest logit, " + number(shown[0].min) +
@@ -2938,7 +2952,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el("a-max-point").textContent = pointText([hi, hi]);
           el("b-at-a-max").textContent = number(Math.max(0, linear(net.first[1], [hi, hi])));
           const decision = el("range-decision");
-          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = number(radius); });
+          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = digits; });
           const decisions = decision.children;
           decisions[0].classList.toggle("inactive", separate >= 0);
           decisions[1].classList.toggle("inactive", separate < 0);
@@ -2996,8 +3010,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const zVars = ["A", "B"].map(name => atPixels(sub("z", name)));
         el("backward-objective").innerHTML = affineEquation(deltaL, gapWeights, hVars);
         function rangeBar(label) {
-          return '<div class="node-range"><small>' + label + '</small><span class="range-number">[<span></span></span>' +
-            ', <span class="range-number"><span></span>]</span>' +
+          return '<div class="node-range"><small>' + label + '</small><span class="range-number">[<span></span>,</span>' +
+            ' <span class="range-number"><span></span>]</span>' +
             '<i class="extent" aria-hidden="true" style="--zero:' + barPosition(0) + '"></i></div>';
         }
         function rangeLayer(id, names, content) {
@@ -3211,8 +3225,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           probeHi = hi;
           peakPoint = maxPoint(points, gapAt);
           pairedFields.forEach(field => field.style.setProperty("--box-inset", (100*lo) + "%"));
-          el("gap-peak").textContent = "The largest actual logit difference in the box is " + number(gapAt(peakPoint)) +
-            " at " + pointText(peakPoint) + ". Even there, digit 0’s logit is below digit 9’s.";
+          el("gap-peak").querySelector(".score-number").textContent = number(gapAt(peakPoint));
+          el("gap-peak").querySelector(".pixel-pair").textContent = pointText(peakPoint);
           return maps.map((panel,index) => {
             const score = p => scoreAt(net.last[index], p);
             const minimum = maxPoint(points, p => -score(p)), maximum = maxPoint(points, score);
