@@ -22,6 +22,7 @@ ProgressMeter = "92933f4c-e287-5a05-a399-4b506db050ca"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [compat]
 CSV = "0.7, 0.8, 0.9, 0.10, 1"
@@ -36,4 +37,5 @@ MathOptInterface = "1"
 Memento = "0.13, 1"
 ProgressMeter = "1"
 SparseArrays = "1"
+UUIDs = "1"
 julia = "1.12"

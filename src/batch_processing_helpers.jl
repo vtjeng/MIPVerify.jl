@@ -1,6 +1,7 @@
 export batch_find_untargeted_attack
 
 using DelimitedFiles, Dates, DataFrames, CSV, MathOptInterface
+using UUIDs: uuid4
 
 @enum SolveRerunOption never = 1 always = 2 resolve_ambiguous_cases = 3 refine_insecure_cases = 4 retarget_infeasible_cases =
     5
@@ -130,10 +131,6 @@ end
 
 function is_infeasible(status::AbstractString)::Bool
     return status == string(MathOptInterface.INFEASIBLE)
-end
-
-function get_uuid()::String
-    Dates.format(now(), "yyyy-mm-ddTHH.MM.SS.sss")
 end
 
 function generate_csv_summary_line(
@@ -312,22 +309,25 @@ function initialize_batch_solve(
 end
 
 """
-    save_to_disk(sample_number, main_path, results_dir, summary_file_path, result)
+    save_to_disk(sample_number, main_path, results_dir, summary_file_path, result; timestamp = now())
 
 Persist one batch result and append its summary row. Completed verification results write a MAT
-file and store its relative path. An original-input fast path appends only the CSV row.
+file and store its relative path. The filename combines a local timestamp with a fresh UUIDv4
+so results saved in the same millisecond have separate files. An original-input fast path appends
+only the CSV row.
 """
 function save_to_disk(
     sample_number::Integer,
     main_path::String,
     results_dir::String,
     summary_file_path::String,
-    d::Dict,
+    d::Dict;
+    timestamp::DateTime = now(),
 )
     if haskey(d, :SolveStatus)
         r = extract_results_for_save(d)
-        results_file_uuid = get_uuid()
-        results_file_relative_path = joinpath(results_dir, "$(results_file_uuid).mat")
+        prefix = Dates.format(timestamp, "yyyy-mm-ddTHH.MM.SS.sss")
+        results_file_relative_path = joinpath(results_dir, "$(prefix)_$(uuid4()).mat")
         results_file_path = joinpath(main_path, results_file_relative_path)
         summary_line = generate_csv_summary_line(sample_number, results_file_relative_path, r)
 

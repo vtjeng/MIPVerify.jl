@@ -12,6 +12,7 @@ using MIPVerify:
     extract_results_for_save
 using MIPVerify: run_on_sample_for_untargeted_attack, run_on_sample_for_targeted_attack
 using CSV
+using Dates: DateTime
 using DataFrames
 using DelimitedFiles
 using MathOptInterface
@@ -480,6 +481,8 @@ TestHelpers.@timed_testset "unit.jl" begin
             mkpath(joinpath(dir, results_dir))
             summary_path = joinpath(dir, "summary.csv")
             create_summary_file_if_not_present(summary_path)
+            # Fix the clock so every MAT file gets the same millisecond prefix.
+            timestamp = DateTime(2026, 11, 28, 12, 34, 56, 789)
             # Each route receives a distinct sample so resumed scheduling can inspect its own row.
             routes = (:backward_bound, :corner, :pgd)
             for (sample, source) in enumerate(routes)
@@ -520,7 +523,7 @@ TestHelpers.@timed_testset "unit.jl" begin
                 @test isequal(extracted[:ObjectiveValue], d[:ObjectiveValue])
                 @test !haskey(extracted, :Model)
                 @test haskey(extracted, :PerturbationValue) == witness
-                MIPVerify.save_to_disk(sample, dir, results_dir, summary_path, d)
+                MIPVerify.save_to_disk(sample, dir, results_dir, summary_path, d; timestamp)
                 summary, changed = read_summary_file(summary_path)
                 @test !changed
                 row = summary[end, :]
@@ -552,6 +555,18 @@ TestHelpers.@timed_testset "unit.jl" begin
                     summary,
                     MIPVerify.refine_insecure_cases,
                 ) == witness
+            end
+            # Check every summary row after the final save, when an overwrite would be visible.
+            summary, _ = read_summary_file(summary_path)
+            paths = summary.ResultRelativePath
+            @test allunique(paths)
+            @test sort(readdir(joinpath(dir, results_dir))) == sort(basename.(paths))
+            for (row, source) in zip(eachrow(summary), routes)
+                name = basename(row.ResultRelativePath)
+                @test startswith(name, "2026-11-28T12.34.56.789_") && endswith(name, ".mat")
+                saved = MIPVerify.matread(joinpath(dir, row.ResultRelativePath))
+                @test saved["VerificationSource"] == string(source)
+                @test saved["SolveStatus"] == row.SolveStatus
             end
         end
     end
