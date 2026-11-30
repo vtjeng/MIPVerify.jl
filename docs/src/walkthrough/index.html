@@ -1350,7 +1350,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .lesson-evidence { max-width: 46rem; margin: 1rem 0; }
       .lesson-evidence > summary { color: var(--deep); cursor: pointer; font-weight: 650; }
       .geometry-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1.2rem; }
-      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
       .adaptive-pair > div { display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0; }
       .adaptive-pair .alternative-line { background:var(--soft); color:var(--muted); }
       .adaptive-pair .alternative-line svg { opacity:.75; }
@@ -1359,7 +1359,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .relaxed-slider { cursor: ns-resize; }
       .relaxed-slider:focus-visible { outline: none; }
       .relaxed-slider:focus-visible .relaxed-diamond { stroke-width: 3.5; }
-      .geometry-grid output:not(.budget-caption) { display:block; }
+      .geometry-grid output { display:block; }
+      .geometry-grid mtd > mtext { font-family:var(--sans); }
+      /* Reserve the widest probe interval, [−0.95, 0.03334], while the reader drags. */
+      #relu-geometry .geometry-grid mtd:last-child { min-width:7em; }
       .shape-example { margin-block:1rem 1.5rem; padding:1rem; border-left:3px solid var(--line); background:var(--paper); }
       .shape-example .geometry-grid { justify-content:center; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),17rem)); }
       .shape-example figcaption { margin:0 0 .5rem; color:var(--ink); }

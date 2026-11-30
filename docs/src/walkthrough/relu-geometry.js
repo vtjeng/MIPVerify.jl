@@ -43,18 +43,6 @@
     }).join('');
   }
 
-  // Overlap the coefficient wordings so wrapping never shifts the plots below.
-  function showCoefficientText(container, selected, wording) {
-    container.classList.add("budget-caption");
-    container.replaceChildren(...Array.from(coefficient.options, option => {
-      const value = Number(option.value);
-      const span = document.createElement("span");
-      if (value !== selected) span.setAttribute("aria-hidden", "true");
-      span.innerHTML = wording(value);
-      return span;
-    }));
-  }
-
   function decisionText(lo, hi, c) {
     const unstable = lo < 0 && hi > 0;
     if (c === 0) {
@@ -128,11 +116,11 @@
       const actualReading = equationRow('<mtext>Actual</mtext><mspace width=".25em"/>' + outputTerm(null, z), "=", valueMarkup("actual", relu(z)));
       const output = panel.querySelector("output");
       if (c == null) output.innerHTML = equations(actualReading, relaxedRange);
-      else showCoefficientText(output, c, value => {
-        const bound = value > 0 ? valueMarkup("upper", upper(z)) : "<mn>" + figures.upper(value * lower(z)) + "</mn>";
-        const weight = value === 1 ? "<mo>+</mo>" : value === -1 ? "<mo>−</mo>" : "<mn>0</mn>";
-        return equations(relaxedRange, equationRow(weight + relaxedTerm, "≤", bound));
-      });
+      else {
+        const bound = c > 0 ? valueMarkup("upper", upper(z)) : "<mn>" + figures.upper(contribution) + "</mn>";
+        const weight = c === 1 ? "<mo>+</mo>" : c === -1 ? "<mo>−</mo>" : "<mn>0</mn>";
+        output.innerHTML = equations(relaxedRange, equationRow(weight + relaxedTerm, "≤", bound));
+      }
       svg.setAttribute("aria-label", panel.querySelector("h4").textContent + ". " + actual +
         ". The relaxation permits outputs from " + figures.lower(lower(z)) + " to " + figures.upper(upper(z)) + "." +
         (c == null ? "" : " Upper bound on contribution " + figures.upper(contribution) + "."));
