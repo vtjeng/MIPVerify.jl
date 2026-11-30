@@ -159,6 +159,7 @@ end
 
 """
 Construct an affine upper bound on a linear objective on the outputs of affine stage `last` over the pixel box.
+Pass an existing `intercept` to continue substituting an affine objective.
 
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine
@@ -168,9 +169,9 @@ and be disjoint from the objective and all hidden bounds. Consecutive stages nee
 because each reads the preceding step’s result. The alias check can conservatively reject
 disjoint views that use index vectors into the same array. For `last >= 1`, a call with scratch
 storage returns its plane in `buffers[1]`. Copy the plane to keep it across calls. For
-`last == 0`, the plane is the original objective vector and the intercept is zero.
+`last == 0`, the objective vector and intercept are returned unchanged.
 """
-function backward_plane(stages, last, coeff, hidden, buffers = nothing)
+function backward_plane(stages, last, coeff, hidden, buffers = nothing; intercept = 0.0)
     if !isnothing(buffers)
         for k in 1:last
             buffer = buffers[k]
@@ -181,7 +182,6 @@ function backward_plane(stages, last, coeff, hidden, buffers = nothing)
             end
         end
     end
-    intercept = 0.0
     for k in last:-1:1
         prev = isnothing(buffers) ? Vector{Float64}(undef, size(stages[k].weights, 1)) : buffers[k]
         coeff, intercept = backward_affine!(prev, stages[k], coeff, intercept)
@@ -197,14 +197,15 @@ function backward_upper(stages, last, coeff, hidden, input_lo, input_hi, buffers
     return upper_at_box(plane, intercept, input_lo, input_hi)
 end
 
-function margin_plane(stages, hidden, reference, target)
+function margin_objective(stages, reference, target)
     coeff = zeros(length(stages[end].bias))
     coeff[target], coeff[reference] = 1, -1
-    return backward_plane(stages, length(stages), coeff, hidden)
+    return coeff
 end
 
 function margin_upper(stages, hidden, input_lo, input_hi, reference, target, corners = nothing)
-    plane, intercept = margin_plane(stages, hidden, reference, target)
+    objective = margin_objective(stages, reference, target)
+    plane, intercept = backward_plane(stages, length(stages), objective, hidden)
     bound = upper_at_box(plane, intercept, input_lo, input_hi)
     if corners !== nothing && bound >= 0
         corners[target] = plane .> 0
@@ -592,10 +593,26 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
     return isnothing(check) ? nothing : screen(check, input)
 end
 
+# Bound target minus reference over the final hidden-output box. A survivor
+# needs a pixel-space bound and corner, so continue from those same coefficients.
+function screen_margin(stages, hidden, reference, target, hidden_box, input_box, margin)
+    objective = margin_objective(stages, reference, target)
+    coeff, intercept = backward_affine!(similar(first(hidden_box)), last(stages), objective, 0.0)
+    upper = upper_at_box(coeff, intercept, hidden_box...)
+    isempty(hidden) && return coeff, upper
+    isfinite(upper) && upper < margin && return nothing, upper
+
+    intercept = backward_relu!(coeff, intercept, last(hidden)...)
+    plane, intercept = backward_plane(stages, length(hidden), coeff, hidden; intercept)
+    return plane, upper_at_box(plane, intercept, input_box...)
+end
+
 function screen(check::NamedTuple, input)
     (; stages, non_targets, targets, radius, margin) = check
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
+    input_box = (input_lower, input_upper)
+    hidden_box = isempty(hidden) ? input_box : (max.(0, last(hidden)[1]), max.(0, last(hidden)[2]))
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, length(stages[end].bias))
     for target in targets
@@ -603,8 +620,8 @@ function screen(check::NamedTuple, input)
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
         for reference in non_targets
-            plane, intercept = margin_plane(stages, hidden, reference, target)
-            bound = upper_at_box(plane, intercept, input_lower, input_upper)
+            plane, bound =
+                screen_margin(stages, hidden, reference, target, hidden_box, input_box, margin)
             isfinite(bound) || return nothing
             if bound < upper
                 upper = bound

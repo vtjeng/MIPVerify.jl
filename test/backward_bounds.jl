@@ -22,6 +22,34 @@ using MIPVerify
         @test witness !== nothing
         @test witness.witness[1] >= 0.5
     end
+    @testset "Screen the score difference on the last hidden layer" begin
+        # Class 1 scores h₂ + 1/4, class 2 scores h₂ - h₁, and class 3 scores h₂ + 1/2.
+        # On [0, 1], h₁ = ReLU(3x - 1) and h₂ = ReLU(x).
+        shared = MIPVerify.Sequential(
+            [
+                MIPVerify.Linear(reshape([3.0, 1.0], 1, 2), [-1.0, 0.0]),
+                MIPVerify.ReLU(),
+                MIPVerify.Linear([0.0 -1.0 0.0; 1.0 1.0 1.0], [0.25, 0.0, 0.5]),
+            ],
+            "shared output weights",
+        )
+        result = BB.screen(shared, [0.5], 1, [2, 3]; radius = 0.5, margin = 0.25)
+        # Cancel h₂ first. Since h₁ ≥ 0, class 2 trails by at least 1/4.
+        @test -0.25 <= result.bounds[2] < 0
+        @test !haskey(result.corners, 2)
+        # Propagating through the diagonal lower line h₁ ≥ 3x - 1 alone misses this.
+        @test BB.margin_upper(
+            result.stages,
+            result.hidden,
+            result.input_lower,
+            result.input_upper,
+            1,
+            2,
+        ) >= 0.25
+        # Class 3 meets the margin exactly. Its corner must be in the one-pixel input space.
+        @test result.bounds[3] >= 0.25
+        @test length(result.corners[3]) == 1
+    end
     # At a zero radius, class 3 wins but the requested class 2 strictly loses.
     isolated = BB.screen(network, [0.4], 1, [2]; radius = 0.0)
     @test isolated.bounds[2] < 0
