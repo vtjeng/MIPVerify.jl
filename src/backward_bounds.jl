@@ -149,10 +149,10 @@ function backward_relu!(coeff, intercept, lo, hi)
     return intercept
 end
 
-function upper_at_box(coeff, intercept, lo, hi)
+function upper_at_box(coeff, intercept, lo, hi, activation = identity)
     for (i, a) in enumerate(coeff)
         iszero(a) && continue
-        intercept = nextfloat(fma(a, a > 0 ? hi[i] : lo[i], intercept))
+        intercept = nextfloat(fma(a, activation(a > 0 ? hi[i] : lo[i]), intercept))
     end
     return intercept
 end
@@ -164,6 +164,8 @@ Here `z` holds the outputs of stage `last`.
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
 objective through affine layers and upper ReLU envelopes leaves an affine
 function of the pixels, maximized at the appropriate box endpoint per pixel.
+When a margin is supplied, check the affine bound over each hidden layer’s output ranges.
+If the bound is finite and strictly below the margin, return `(nothing, bound)` immediately.
 Optional Float64 scratch vectors must have one entry per input of their respective stages
 and be disjoint from the objective and all hidden bounds. Consecutive stages need disjoint scratch vectors
 because each reads the preceding step’s result. The alias check can conservatively reject
@@ -171,7 +173,8 @@ disjoint views that use index vectors into the same array. For `last >= 1`, a ca
 storage returns its plane in `buffers[1]`. Copy the plane to keep it across calls. For
 `last == 0`, the objective vector and intercept are returned unchanged.
 """
-function backward_plane(stages, last, coeff, hidden, buffers = nothing; intercept = 0.0)
+function backward_plane(stages, last, coeff, hidden, buffers = nothing; margin = nothing)
+    intercept = 0.0
     if !isnothing(buffers)
         for k in 1:last
             buffer = buffers[k]
@@ -186,7 +189,12 @@ function backward_plane(stages, last, coeff, hidden, buffers = nothing; intercep
         prev = isnothing(buffers) ? Vector{Float64}(undef, size(stages[k].weights, 1)) : buffers[k]
         coeff, intercept = backward_affine!(prev, stages[k], coeff, intercept)
         if k > 1
-            intercept = backward_relu!(coeff, intercept, hidden[k-1]...)
+            lo, hi = hidden[k-1]
+            if !isnothing(margin)
+                bound = upper_at_box(coeff, intercept, lo, hi, x -> max(0.0, x))
+                isfinite(bound) && bound < margin && return nothing, bound
+            end
+            intercept = backward_relu!(coeff, intercept, lo, hi)
         end
     end
     return coeff, intercept
@@ -593,18 +601,11 @@ function screen(nn, input, non_targets, targets; radius = 0.1, margin = 0)
     return isnothing(check) ? nothing : screen(check, input)
 end
 
-# Bound target minus reference over the last hidden layer’s output ranges (the pixel box for an affine network).
-# A surviving pair needs a pixel-space bound and corner, so continue from the same coefficients.
-function screen_margin(stages, hidden, reference, target, hidden_box, input_box, margin)
+function screen_margin(stages, hidden, reference, target, input_box, margin)
     objective = margin_objective(stages, reference, target)
-    coeff, intercept = backward_affine!(similar(first(hidden_box)), last(stages), objective, 0.0)
-    upper = upper_at_box(coeff, intercept, hidden_box...)
-    isempty(hidden) && return coeff, upper
-    isfinite(upper) && upper < margin && return nothing, upper
-
-    intercept = backward_relu!(coeff, intercept, last(hidden)...)
-    plane, intercept = backward_plane(stages, length(hidden), coeff, hidden; intercept)
-    return plane, upper_at_box(plane, intercept, input_box...)
+    plane, value = backward_plane(stages, length(stages), objective, hidden; margin)
+    isnothing(plane) && return nothing, value
+    return plane, upper_at_box(plane, value, input_box...)
 end
 
 function screen(check::NamedTuple, input)
@@ -612,7 +613,6 @@ function screen(check::NamedTuple, input)
     hidden, input_lower, input_upper = hidden_bounds(stages, input; radius)
     all(pair -> all(isfinite, pair[1]) && all(isfinite, pair[2]), hidden) || return nothing
     input_box = (input_lower, input_upper)
-    hidden_box = isempty(hidden) ? input_box : (max.(0, last(hidden)[1]), max.(0, last(hidden)[2]))
     corners = Dict{Int,BitVector}()
     bounds = fill(-Inf, length(stages[end].bias))
     for target in targets
@@ -620,8 +620,7 @@ function screen(check::NamedTuple, input)
         # maximizing corner of its tightest pairwise upper bound.
         upper = Inf
         for reference in non_targets
-            plane, bound =
-                screen_margin(stages, hidden, reference, target, hidden_box, input_box, margin)
+            plane, bound = screen_margin(stages, hidden, reference, target, input_box, margin)
             isfinite(bound) || return nothing
             if bound < upper
                 upper = bound
