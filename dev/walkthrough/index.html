@@ -962,7 +962,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       #surface-layers legend { font-weight:650; margin-bottom:.35rem; }
       #surface-layers label { display:inline-flex; align-items:center; gap:.35rem; font-size:.88rem; cursor:pointer; }
       #surface-layers input { accent-color:var(--layer); margin:0; }
-      #surface-layers output { font: .82rem var(--mono); }
+      #surface-layers output { min-inline-size:12ch; font: .82rem var(--mono); }
       .corner-images { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-block:1rem; }
       .corner-images > div { display:grid; grid-row:span 2; grid-template-rows:subgrid; row-gap:0; }
       .corner-images strong { line-height:1.25; overflow-wrap:anywhere; }
@@ -1074,6 +1074,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .work-equation > math:nth-child(2) { justify-self:center; }
       .step-terms { display:flex; flex-wrap:wrap; align-items:baseline; gap:.12em .24em; }
       .lesson-lines small { grid-column:2/-1; font:.92rem/1.45 var(--sans); color:var(--muted); }
+      @container (max-width: 27rem) {
+        #back-steps .step-terms { flex-direction:column; }
+      }
       .lesson-figure details { container-type:inline-size; }
       @container (max-width:34rem) {
         .lesson-lines { grid-template-columns:max-content auto minmax(0,1fr); }
@@ -1081,12 +1084,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       #backward-objective .work-equation { display:flex; flex-wrap:wrap; justify-content:center; gap:.12em .24em; margin-block:.5rem; }
       #backward-objective .step-terms { display:contents; }
-      .aligned-work, .logit-working math { display:block math; width:fit-content; margin-inline:auto; }
+      /* The first substitution row is about 18em wide in Firefox. Fit it inside narrow disclosures. */
+      #pixel-substitution > .aligned-work { font-size:min(1em, 5.4cqi); }
+      /* Use native MathML display="block" for centering in both Firefox and Chromium. */
       .aligned-work { margin-block:.35rem; }
       .interval-net .forward-node { max-width:15.75rem; padding:.55rem .35rem; }
       .interval-net .forward-weights { height:2.75rem; }
       .interval-net .node-range { margin:.4rem auto .2rem; font:.81rem/1.4 var(--sans); }
+      .pixel-pair, .score-number { display:inline-block; font-family:var(--mono); white-space:nowrap; }
+      /* Widest readouts include (0.1234, 0.5678), −0.000002959 and ±0.500. */
+      .numeric-caption > [aria-hidden] .pixel-pair { min-inline-size:16ch; }
+      .numeric-caption > [aria-hidden] .score-number { min-inline-size:12ch; }
+      .numeric-caption > [aria-hidden] .range-budget { display:inline-block; min-inline-size:6ch; }
+      .range-budget { font-family:var(--mono); }
       .interval-net .range-number { display:inline-block; }
+      #range-hidden .forward-node { container-type:inline-size; }
+      @container (max-width: 20ch) {
+        #range-hidden .range-number + .range-number { display:block; }
+      }
       #ranges .range-number { font-family:var(--mono); white-space:nowrap; }
       .interval-net .extent { display:block; position:relative; height:.4rem; margin:.35rem .45rem; background:var(--soft); }
       .interval-net .extent::before { content:""; position:absolute; left:var(--start); width:calc(var(--end) - var(--start)); min-width:2px; height:100%; background:var(--separate); }
@@ -1270,7 +1285,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       :is(.logit-working, .aligned-work) mtd { padding: .14em 0; text-align: left; }
       :is(.logit-working, .aligned-work) mtd:first-child { text-align: right; }
       :is(.logit-working, .aligned-work) mtd:nth-child(2) { padding-inline: .24em; text-align: center; }
-      .logit-working mtr:has(#interlude-upper-factor) mtd { height: 1.7em; }
+      .logit-working mtr:has(#interlude-upper-factor, #interlude-rival-factor) mtd { height: 1.7em; }
       .logit-conclusion { border-top: 1px solid var(--rule); padding-top: .5rem; }
       .logit-conclusion h4 { margin: 0 0 .2rem; font: 600 .85rem/1.4 var(--sans); }
       .case-equation .math-row {
@@ -1332,11 +1347,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       #relu-geometry > summary .topic-heading { display:inline; }
       .geometry-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1.2rem; margin:1rem 0; }
       .geometry-controls label { display:flex; align-items:center; gap:.5rem; }
+      .geometry-controls output { min-inline-size:15em; }
       .geometry-controls output, .geometry-grid output { font: .93rem/1.5 var(--sans); }
       .lesson-evidence { max-width: 46rem; margin: 1rem 0; }
       .lesson-evidence > summary { color: var(--deep); cursor: pointer; font-weight: 650; }
       .geometry-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1.2rem; }
-      .adaptive-pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .adaptive-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
       .adaptive-pair > div { display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0; }
       .adaptive-pair .alternative-line { background:var(--soft); color:var(--muted); }
       .adaptive-pair .alternative-line svg { opacity:.75; }
@@ -1345,7 +1361,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .relaxed-slider { cursor: ns-resize; }
       .relaxed-slider:focus-visible { outline: none; }
       .relaxed-slider:focus-visible .relaxed-diamond { stroke-width: 3.5; }
-      #interval-rectangle output { display: block; white-space: pre-line; }
+      .geometry-grid output { display:block; }
+      .geometry-grid mtd > mtext { font-family:var(--sans); }
+      /* Reserve room for long probe intervals such as [−0.95, 0.03334] while the reader drags. */
+      #relu-geometry .geometry-grid mtd:last-child { min-width:9em; }
       .shape-example { margin-block:1rem 1.5rem; padding:1rem; border-left:3px solid var(--line); background:var(--paper); }
       .shape-example .geometry-grid { justify-content:center; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),17rem)); }
       .shape-example figcaption { margin:0 0 .5rem; color:var(--ink); }
@@ -1454,7 +1473,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="toy-budget" type="range" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="toy-budget" aria-hidden="true">±0.100</output>
           </div>
-          <p id="box-description"></p>
+          <p class="numeric-caption" id="box-description">Both pixels range over <span class="pixel-pair"></span>. Drag the slider to resize the box on both maps.</p>
           <div class="score-maps" id="score-maps"></div>
           <div class="score-key"><span>Logit</span><span id="scale-low"></span><i aria-hidden="true"></i><span id="scale-high"></span></div>
           <p class="map-caption">Each position gives the network’s logit for one pair of pixel brightnesses.
@@ -1512,14 +1531,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <p class="logit-result">Upper bound on the logit difference<br><math><msub><mi>U</mi><mn>0</mn></msub><mo>−</mo><msub><mi>L</mi><mn>9</mn></msub><mo>≤</mo><mn id="logit-gap"></mn></math></p>
           </div>
           <p id="range-decision">
-            <span>At ±<span class="range-budget"></span>, digit 0’s entire range lies below digit 9’s. The negative upper bound proves that digit 9 wins throughout the box.</span>
-            <span class="inactive">At ±<span class="range-budget"></span>, the ranges overlap. These bounds leave open whether the two logits can be equal on the same image.</span>
+            <span>At <span class="range-budget"></span>, digit 0’s entire range lies below digit 9’s. The negative upper bound proves that digit 9 wins throughout the box.</span>
+            <span class="inactive">At <span class="range-budget"></span>, the ranges overlap. These bounds leave open whether the two logits can be equal on the same image.</span>
           </p>
           <details>
             <summary>Show the interval arithmetic</summary>
-            <div class="lesson-lines" id="hidden-steps"></div>
-            <div class="lesson-lines" id="score-steps"></div>
-            <p class="map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number" id="b-at-a-max" data-relu="actual"></span>.</p>
+            <div class="lesson-lines" id="interval-steps"></div>
+            <p class="numeric-caption map-caption">Digit 0’s upper bound pairs A’s maximum with B’s minimum (<span class="range-number score-number" id="b-min-output" data-relu="lower"></span>). At <span class="range-number pixel-pair" id="a-max-point"></span>, where A reaches its maximum, B outputs <span class="range-number score-number" id="b-at-a-max" data-relu="actual"></span>.</p>
           </details>
           <figcaption><a id="interval-mnist-link" data-return-label="interval arithmetic" href="#mnist-ranges">Compare the bounds on real MNIST images.</a></figcaption>
         </figure>
@@ -1537,13 +1555,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <input id="difference-budget" type="range" data-threshold-count="1" data-box-budget min="0" max="0.50" step="0.001" value="0.10">
             <output class="budget-value" for="difference-budget" aria-hidden="true">±0.100</output>
           </div>
+          <p class="numeric-caption">At <span class="range-budget" id="gap-budget"></span>, the separate logit ranges give an upper bound of <span class="score-number" id="gap-bound"></span> on the logit difference.</p>
           <p id="gap-question"></p>
           <div class="paired-maps" id="paired-maps"></div>
           <p class="map-caption">Click or drag inside an outlined box, or focus a map and use the arrow keys.
             The rings mark one pixel pair. Read its logits on the maps for digits 0 and 9, then read their difference at the ring on the purple map.</p>
           <div id="paired-readout" aria-live="polite" aria-atomic="true"><strong>Actual logit difference</strong> <span id="paired-point"></span><div id="paired-values"></div></div>
           <button type="button" id="show-gap-maximum">Show largest logit difference in the box</button>
-          <p id="gap-peak"></p>
+          <p class="numeric-caption" id="gap-peak">The largest actual logit difference in the box is <span class="score-number"></span> at <span class="pixel-pair"></span>. Even there, digit 0’s logit is below digit 9’s.</p>
         </figure>
         <div class="text">
           <div class="math-panel">
@@ -1618,7 +1637,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <p id="b-line-choice" aria-live="polite"></p></div>
           </div>
           <p>Take the center of the maps, where both pixels are 0.5. Neuron B’s input is</p>
-          <math class="aligned-work"><mtable>
+          <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><msub><mi>z</mi><mi>B</mi></msub></mtd><mtd><mo>=</mo></mtd><mtd><mo>(</mo><mn>0.276</mn><mo>−</mo><mn>0.122</mn><mo>)</mo><mo>×</mo><mn>0.5</mn><mo>+</mo><mn>0.0195</mn></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn>0.0965</mn></mtd></mtr>
               </mtable></math>
@@ -1650,12 +1669,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <p>Working forward gives <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>a</mi><mo>≤</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">0 \le a \le 2</annotation></semantics></math>, so the second ReLU’s input <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">1-a</annotation></semantics></math> spans <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-1,1]</annotation></semantics></math>.</p>
               <p>The verifier starts at the second hidden layer. Since <math><mn>0</mn><mo>≤</mo><mi>b</mi><mo>≤</mo><mn>1</mn></math>, the logit difference <math><mn>2</mn><mi>b</mi><mo>−</mo><mn>4</mn></math> is at most −2. The rival is ruled out here. The substitutions below show what continuing to the first layer and the pixel would give.</p>
               <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math>.</strong> Its coefficient is positive, so use the upper line through the ReLU’s endpoints, <math><mi>b</mi><mo>≤</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac></math>.</p>
-              <math class="aligned-work"><mtable>
+              <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mn>2</mn><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><mfrac><mi>a</mi><mn>2</mn></mfrac><mo fence="true">)</mo></mrow><mo>−</mo><mn>4</mn></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mi>a</mi></mtd></mtr>
               </mtable></math>
               <p><strong>Substitute for <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math>.</strong> Its coefficient is now negative, so use the lower line <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>≥</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a \ge 3x-1</annotation></semantics></math>.</p>
-              <math class="aligned-work"><mtable>
+              <math display="block" class="aligned-work"><mtable>
                 <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi><mo>(</mo><mi>x</mi><mo>)</mo></mtd><mtd><mo>≤</mo></mtd><mtd><mo>−</mo><mn>2</mn><mo>−</mo><mo stretchy="false">(</mo><mn>3</mn><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mtd></mtr>
                 <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>−</mo><mn>1</mn><mo>−</mo><mn>3</mn><mi>x</mi></mtd></mtr>
               </mtable></math>
@@ -1719,7 +1738,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <h4 class="panel-title">Use the same output in both logits</h4>
               <p>Subtract the weights before bounding the remaining term.</p>
               <div class="logit-working">
-                <math aria-label="Shared-output calculation"><mtable>
+                <math display="block" aria-label="Shared-output calculation"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>=</mo></mtd><mtd><mi>w</mi><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mo>(</mo><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>+</mo><mn>0.25</mn><mo>)</mo></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mo>(</mo><mn data-interlude="weight">1.0</mn><mo>−</mo><mn>1</mn><mo>)</mo><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mn>0.25</mn></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn data-interlude="residual">0.0</mn><mrow data-relu="actual"><mi>h</mi><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>−</mo><mn>0.25</mn></mtd></mtr>
@@ -1728,7 +1747,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                   </mtable></math>
                 <div class="logit-conclusion">
                   <h4>Back-substitution bound</h4>
-                  <math aria-label="Back-substitution bound"><mtable>
+                  <math display="block" aria-label="Back-substitution bound"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>≤</mo></mtd><mtd><mn data-interlude="back">−0.250</mn></mtd></mtr>
                   </mtable></math>
                 </div>
@@ -1739,7 +1758,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
               <h4 class="panel-title">Bound each logit separately</h4>
               <p>On <math><mo>[</mo><mn>−1</mn><mo>,</mo><mn>2</mn><mo>]</mo></math>, use <math><mrow data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>=</mo><mfrac><mrow><mn>2</mn><mo>(</mo><mi>z</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>3</mn></mfrac></math> for the rival and <math><mrow data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>=</mo><mi>z</mi></math> for the true digit.</p>
               <div class="logit-working">
-                <math aria-label="Bounds on the two logits"><mtable>
+                <math display="block" aria-label="Bounds on the two logits"><mtable>
                     <mtr><mtd><msub><mi>L</mi><mtext>rival</mtext></msub></mtd><mtd><mo>≤</mo></mtd><mtd><mi>w</mi><mrow data-relu="upper"><msub><mi>h</mi><mtext>upper</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>=</mo></mtd><mtd><mn data-interlude="weight">1.0</mn><mo>×</mo><mrow id="interlude-upper-factor" data-relu="upper"><mn>1.000</mn></mrow></mtd></mtr>
                     <mtr><mtd><msub><mi>L</mi><mtext>true</mtext></msub></mtd><mtd><mo>≥</mo></mtd><mtd><mrow data-relu="lower"><msub><mi>h</mi><mtext>lower</mtext></msub><mo>(</mo><mi>z</mi><mo>)</mo></mrow><mo>+</mo><mn>0.25</mn></mtd></mtr>
@@ -1747,14 +1766,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
                   </mtable></math>
                 <div class="logit-conclusion">
                   <h4>Separate bound</h4>
-                  <math aria-label="Separate bound"><mtable>
+                  <math display="block" aria-label="Separate bound"><mtable>
                     <mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>=</mo></mtd><mtd><msub><mi>L</mi><mtext>rival</mtext></msub><mo>−</mo><msub><mi>L</mi><mtext>true</mtext></msub></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>≤</mo></mtd><mtd><mrow id="interlude-rival-factor"><mn>1</mn></mrow><mo>−</mo><mo>(</mo><mn data-interlude="trueLower">0.750</mn><mo>)</mo></mtd></mtr>
                     <mtr><mtd></mtd><mtd><mo>≤</mo></mtd><mtd><mn data-interlude="bound">+0.250</mn></mtd></mtr>
                   </mtable></math>
                 </div>
               </div>
-              <p><span id="interlude-verdict">This bound leaves a tie open.</span></p>
+              <p id="interlude-verdict">This bound leaves a tie open.</p>
             </section>
           </div>
           <p>In the two-pixel network above, both directions give the same bound. Neuron B enters digit 0’s score with weight −0.0408 and digit 9’s with +0.0103. Bounding the first score from above and the second from below uses B’s lower line both times. Back-substitution combines the weights to get −0.0511 and uses that same line. Both calculations also use A’s upper line. The forward calculation preserves this agreement by keeping the bounds as functions of the same two pixels until it subtracts them, then maximizing the difference.</p>
@@ -2424,6 +2443,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           }
         }
       }
+      // Stack a hidden copy with empty fields sized for the longest values. This keeps the
+      // caption height steady while the visible fields fit their text and punctuation.
+      for (const caption of document.querySelectorAll(".numeric-caption")) {
+        const visible = document.createElement("span");
+        visible.append(...caption.childNodes);
+        const sizer = visible.cloneNode(true);
+        sizer.setAttribute("aria-hidden", "true");
+        for (const field of sizer.querySelectorAll("[id]")) field.removeAttribute("id");
+        caption.classList.add("budget-caption");
+        caption.append(visible, sizer);
+      }
       // Stack the possible wordings so the caption takes the tallest height at this width.
       function reserveBudgetCaption(id, ...forms) {
         const caption = el(id), visible = document.createElement("span");
@@ -2450,6 +2480,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           return "One copy of h(z) cancels. The remaining weight is positive, so use the upper line.";
         }
         const explanation = reserveBudgetCaption("interlude-cancellation", ...[0, 0.5, 1, 2].map(cancellation));
+        const excludesTie = "This bound rules out a tie.", allowsTie = "This bound leaves a tie open.";
+        const verdict = reserveBudgetCaption("interlude-verdict", excludesTie, allowsTie);
         // Use an exact factor in the product, including when the chart readout rounds up.
         function showFactor(id, numerator, denominator) {
           const factor = el(id);
@@ -2500,8 +2532,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el("interlude-lower-point").setAttribute("y", plotY(z));
           el("interlude-z-value").value = format(z, 2);
           for (const number of numbers) number.textContent = values[number.dataset.interlude];
-          el("interlude-verdict").textContent = bound < 0
-            ? "This bound rules out a tie." : "This bound leaves a tie open.";
+          verdict.textContent = bound < 0 ? excludesTie : allowsTie;
         }
         slider.addEventListener("input", update);
         weightSlider.addEventListener("input", update);
@@ -2830,12 +2861,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lowerLineCaption(-shortSpan, longSpan, 1), lowerLineCaption(-longSpan, shortSpan, 0),
           lowerLineCaption(-longSpan, longSpan, 1), lowerLineCaption(shortSpan, longSpan, 1),
           lowerLineCaption(-longSpan, -shortSpan, 0));
-        const separated = "That already proves digit 9 wins throughout the box.";
-        const overlap = "Those bounds leave a tie possible. The purple map compares the two scores at each allowed pixel pair.";
-        const intervalSummary = (radius, bound) => "At ±" + number(radius) +
-          ", the separate logit ranges give an upper bound of about " + (bound > 0 ? "+" : "") +
-          figures.upper(bound) + " on the logit difference. " + (bound < 0 ? separated : overlap);
-        const gapCaption = reserveBudgetCaption("gap-question", intervalSummary(0, -1), intervalSummary(0, 1));
+        const separated = "This upper bound is negative, so digit 9 wins throughout the box.";
+        const overlap = "This upper bound allows a tie. The purple map compares the two scores at each allowed pixel pair.";
+        const gapCaption = reserveBudgetCaption("gap-question", separated, overlap);
         const stopAtHidden = "The hidden layer rules out digit 0. The verifier stops here.";
         const stopAtPixels = "The hidden layer allows a tie. The pixel bound rules out digit 0.";
         const stillOpen = "Both bounds allow a tie. The verifier still needs to check digit 0.";
@@ -2898,14 +2926,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const lpPoint = maxPoint(candidates, relaxedGap);
           const lp = relaxedGap(lpPoint);
           const digits = radius.toFixed(3);
+          const budgetText = "±" + digits;
           for (const control of budgetControls) {
             control.value = digits;
             control.setAttribute("aria-valuetext", "plus or minus " + digits);
-            control.parentElement.querySelector(".budget-value").textContent = "±" + digits;
+            control.parentElement.querySelector(".budget-value").textContent = budgetText;
           }
           const bounds = intervalText([lo, hi]);
-          el("box-description").textContent = "Both pixels range over " + bounds + ". Drag the slider to resize the box on both maps.";
-          gapCaption.textContent = intervalSummary(radius, separate);
+          el("box-description").querySelector(".pixel-pair").textContent = bounds;
+          el("gap-budget").textContent = budgetText;
+          el("gap-bound").textContent = signedFigure(separate, figures.upper);
+          const gapDecision = separate < 0 ? separated : overlap;
+          if (gapCaption.textContent !== gapDecision) gapCaption.textContent = gapDecision;
           const shown = drawScoreMaps(lo, hi);
           el("actual-comparison").textContent = "Digit 0’s highest logit in this box is " + number(shown[1].max) +
             ". Even digit 9’s lowest logit, " + number(shown[0].min) +
@@ -2938,7 +2970,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           el("a-max-point").textContent = pointText([hi, hi]);
           el("b-at-a-max").textContent = number(Math.max(0, linear(net.first[1], [hi, hi])));
           const decision = el("range-decision");
-          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = number(radius); });
+          decision.querySelectorAll(".range-budget").forEach(label => { label.textContent = budgetText; });
           const decisions = decision.children;
           decisions[0].classList.toggle("inactive", separate >= 0);
           decisions[1].classList.toggle("inactive", separate < 0);
@@ -2996,8 +3028,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         const zVars = ["A", "B"].map(name => atPixels(sub("z", name)));
         el("backward-objective").innerHTML = affineEquation(deltaL, gapWeights, hVars);
         function rangeBar(label) {
-          return '<div class="node-range"><small>' + label + '</small><span class="range-number">[<span></span></span>' +
-            ', <span class="range-number"><span></span>]</span>' +
+          return '<div class="node-range"><small>' + label + '</small><span class="range-number">[<span></span>,</span>' +
+            ' <span class="range-number"><span></span>]</span>' +
             '<i class="extent" aria-hidden="true" style="--zero:' + barPosition(0) + '"></i></div>';
         }
         function rangeLayer(id, names, content) {
@@ -3026,15 +3058,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
         drawWeights("interval-pixel-weights", net.first, pixelNames, unitNames, false);
         drawWeights("interval-logit-weights", net.last, unitNames, digitNames, false);
-        writeLines("hidden-steps", net.first.map((row, i) => [
+        const hiddenSteps = net.first.map((row, i) => [
           unitNames[i], affineEquation(zVars[i], row, pixelVars) +
           "<small>" + (i === 0 ? "Raising either pixel raises A’s input." : "Raising " + expr(pixelVars[0]) + " raises B’s input. Raising " + expr(pixelVars[1]) + " lowers it.") + "</small>"
-        ]));
-        writeLines("score-steps", net.last.map((row, i) => [
+        ]);
+        const scoreSteps = net.last.map((row, i) => [
           digitNames[i], affineEquation(atPixels(sub("f", String(net.labels[i]))), row, hVars) +
             '<small>Logit range <span class="range-number"></span></small>'
-        ]));
-        const exactLogitRanges = el("score-steps").querySelectorAll(".range-number");
+        ]);
+        writeLines("interval-steps", [...hiddenSteps, ...scoreSteps]);
+        const exactLogitRanges = el("interval-steps").querySelectorAll(".range-number");
         const upperSlope = limits[0][1] / (limits[0][1] - limits[0][0]);
         const chord = (z) => upperSlope * (z - limits[0][0]);
         function evaluate(p) {
@@ -3197,7 +3230,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           lpComparison.read(probe,actual,lpBound);
           backwardComparison.read(probe,actual,lpBound);
           el("paired-point").textContent = "at pixel pair " + pointText(probe);
-          el("paired-values").innerHTML = '<math class="aligned-work"><mtable>' +
+          el("paired-values").innerHTML = '<math display="block" class="aligned-work"><mtable>' +
             '<mtr><mtd><mi mathvariant="normal">Δ</mi><mi>L</mi></mtd><mtd><mo>≈</mo></mtd><mtd>' +
             mNum(target) + op("−") + op("(") + mNum(reference) + op(")") + '</mtd></mtr>' +
             '<mtr><mtd></mtd><mtd><mo>≈</mo></mtd><mtd>' + mNum(actual) + '</mtd></mtr></mtable></math>';
@@ -3211,8 +3244,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           probeHi = hi;
           peakPoint = maxPoint(points, gapAt);
           pairedFields.forEach(field => field.style.setProperty("--box-inset", (100*lo) + "%"));
-          el("gap-peak").textContent = "The largest actual logit difference in the box is " + number(gapAt(peakPoint)) +
-            " at " + pointText(peakPoint) + ". Even there, digit 0’s logit is below digit 9’s.";
+          el("gap-peak").querySelector(".score-number").textContent = number(gapAt(peakPoint));
+          el("gap-peak").querySelector(".pixel-pair").textContent = pointText(peakPoint);
           return maps.map((panel,index) => {
             const score = p => scoreAt(net.last[index], p);
             const minimum = maxPoint(points, p => -score(p)), maximum = maxPoint(points, score);
