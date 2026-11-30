@@ -158,7 +158,7 @@ function upper_at_box(coeff, intercept, lo, hi, activation = identity)
 end
 
 """
-Return an affine function of the pixels that bounds `coeff' * z + intercept` from above over the pixel box.
+Return an affine function of the pixels that bounds `coeff' * z` from above over the pixel box.
 Here `z` holds the outputs of stage `last`.
 
 `hidden` contains bounds on the inputs to each preceding ReLU. Propagating the
@@ -169,9 +169,9 @@ If the bound is finite and strictly below the margin, return `(nothing, bound)` 
 Optional Float64 scratch vectors must have one entry per input of their respective stages
 and be disjoint from the objective and all hidden bounds. Consecutive stages need disjoint scratch vectors
 because each reads the preceding step’s result. The alias check can conservatively reject
-disjoint views that use index vectors into the same array. For `last >= 1`, a call with scratch
-storage returns its plane in `buffers[1]`. Copy the plane to keep it across calls. For
-`last == 0`, the objective vector and intercept are returned unchanged.
+disjoint views that use index vectors into the same array. When a call with scratch storage reaches
+the pixels from `last >= 1`, it returns its plane in `buffers[1]`. Copy the plane to keep it across
+calls. For `last == 0`, the plane is the objective vector with zero intercept.
 """
 function backward_plane(stages, last, coeff, hidden, buffers = nothing; margin = nothing)
     intercept = 0.0

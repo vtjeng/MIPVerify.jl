@@ -1,9 +1,9 @@
 # Testing the score difference at WK17a’s second convolution
 
-Keep #345’s last-hidden-layer check and continue directly to the pixels when a rival survives.
-Scanning the second convolution on WK17a stopped 3 of 1,251 surviving pairs (0.24%). The pixel bound
-already ruled out all three. The extra check saved no solver calls in the timed sample. The
-experimental solver and its regression test are archived separately.
+This pilot added a score-difference check at WK17a’s second convolution. It stopped 3 of 1,251
+surviving pairs early (0.24%). The pixel bound ruled out those same three pairs. See the
+[all-layer comparison](../2026-11-29-all-hidden-score-checks/README.md) for the implementation
+proposed as the default and its separate measurements.
 
 ## Which rivals did the extra check rule out?
 
@@ -40,8 +40,8 @@ test images 543, 607 and 1471 (one-based indices). The pixel bound was at least 
 intermediate bound on every tested pair. The three early exits saved the rest of a backward pass for
 those pairs. They added no robustness certificates.
 
-These results concern the second convolution and the two networks at this pixel budget. They give
-little reason to add a check at every layer. We did not test the first convolution.
+The pilot checked the second convolution only. WK17a’s first convolution provides another
+opportunity to stop before reaching the pixels. The all-layer comparison tests both.
 
 ## End-to-end time through the public API
 

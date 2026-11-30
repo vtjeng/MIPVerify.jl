@@ -185,9 +185,6 @@ work can inspect the evidence without merging the experimental code.
   With default screening, all 83 images that reached Target LP still needed at least one LP to bound
   a target’s score margin. With screening off, eight WK17a images avoided LP preparation, but the
   timing gain did not repeat.
-- [Checking the score difference at WK17a’s second convolution](./benchmarks/reports/2026-11-29-intermediate-score-bound/README.md).
-  Of 1,251 pairs that reached this layer, three stopped early. The pixel bound already ruled out all
-  three. The extra check took 0.78% more time on the first 100 WK17a images.
 
 ## Contributing
 
