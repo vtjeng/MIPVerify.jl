@@ -348,6 +348,10 @@ The [public API comparison](reports/2026-11-28-public-default/README.md) pairs s
 on the same CPU core for each image. It includes both repeats, the per-image observations and the
 settings needed to reproduce the comparison.
 
+The [hidden-neuron endpoint comparison](reports/2026-11-30-hidden-endpoints/README.md) compares
+forward and backward bounds for WK17a’s hidden neurons and explains why RSL18a’s single hidden layer
+needs only forward intervals.
+
 The [historical experiment](reports/2026-11-27-full-verifier.md) measured a standalone verifier
 before this public integration. To reproduce its configurations, check out the
 [pinned measured revision](https://github.com/vtjeng/MIPVerify.jl/tree/fae89161ee3aec9cfb630f2079de94d63d3400cc)
