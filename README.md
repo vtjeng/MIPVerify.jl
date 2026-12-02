@@ -6,8 +6,8 @@
 [![docs: stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://vtjeng.github.io/MIPVerify.jl/stable)
 [![docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://vtjeng.github.io/MIPVerify.jl/dev)
 
-[pkgeval-img]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/M/MIPVerify.svg
-[pkgeval-url]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/M/MIPVerify.html
+[pkgeval-img]: https://perf.julialang.org/badges/pkgeval/MIPVerify.svg
+[pkgeval-url]: https://perf.julialang.org/package/MIPVerify
 
 MIPVerify.jl uses mixed-integer programming to verify the robustness of neural networks. For
 example, can small changes to the pixels make a classifier read a handwritten 9 as a 5?
