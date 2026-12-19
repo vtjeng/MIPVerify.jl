@@ -50,7 +50,9 @@ Everything else — section order, tables, footnotes, captions, conventions — 
 >    separately; and a link to the published `pairs/{{slug}}/` folder, listing what it holds (raw
 >    per-sample CSVs, dependency snapshots, stats, plots, and any extras such as a same-commit
 >    control) — either on the `benchmark-reports` branch or pinned to the report commit SHA (the
->    pinned form is stale-proof, matching C7's image URLs).
+>    pinned form is stale-proof, matching C7's image URLs). Explain why the runs are paired.
+>    Matching by sample ID holds the input fixed when comparing runtimes. Say that variation across
+>    inputs exceeds the effect of the change only if the measurements show it.
 > 3. Baseline/candidate bullet (see convention C5 below).
 > 4. The objective table emitted by `analyze_pair.py`; when the objectives differ, keep its exact
 >    cross-objective warning immediately after the table (C11).
