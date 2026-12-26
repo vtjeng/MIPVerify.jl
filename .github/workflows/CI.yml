@@ -264,7 +264,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: "0.13.14"
+          version: "0.13.15"
           python-version: "3.11"
           working-directory: benchmarks/analysis
           enable-cache: true
